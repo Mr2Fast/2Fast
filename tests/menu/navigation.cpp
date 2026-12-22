@@ -302,6 +302,37 @@ void test_tools()
     CHECK(menu.rows() == 7 && menu.selected().kind == RowKind::binding);
 }
 
+void test_online()
+{
+    Menu menu;
+    menu.online.checked = true;
+    menu.online.signed_in = true;
+    menu.online.count = 2;
+    menu.online.indices[0] = 3;
+    menu.online.indices[1] = 7;
+    menu.online.positions[0] = std::array<float, 3>{120.f, -510.f, 30.f};
+    menu.online.positions[1] = std::array<float, 3>{-240.f, 980.f, 40.f};
+
+    for (int i = 0; i < 4; ++i)
+        menu.handle(Action::down);
+    CHECK(menu.selected().label == "Online" && menu.selected().shown_value() == "2 online");
+    CHECK(menu.handle(Action::select).kind == Command::Kind::none);
+    CHECK(menu.page().kind == PageKind::online && menu.rows() == 3);
+    CHECK(menu.selected().kind == RowKind::info && menu.selected().label == "Session active");
+
+    menu.handle(Action::down);
+    CHECK(menu.selected().kind == RowKind::action && menu.selected().tool == Tool::teleport_player);
+    CHECK(menu.selected().label == "Player #3");
+    CHECK(menu.selected().note == "X 120  Y -510  Z 30");
+    const auto first = menu.handle(Action::select);
+    CHECK(first.kind == Command::Kind::tool && first.tool == Tool::teleport_player && first.choice == 3);
+
+    menu.handle(Action::down);
+    CHECK(menu.selected().label == "Player #7");
+    const auto second = menu.handle(Action::select);
+    CHECK(second.kind == Command::Kind::tool && second.tool == Tool::teleport_player && second.choice == 7);
+}
+
 }
 
 int main()
@@ -311,6 +342,7 @@ int main()
     test_search();
     test_options_and_settings();
     test_tools();
+    test_online();
     test_update();
     std::puts("navigation tests passed");
 }
