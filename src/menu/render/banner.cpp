@@ -9,7 +9,7 @@ namespace {
 
 // Italic lean and corner cuts so the wordmark reads like the VI logo type.
 constexpr float slant = 0.20f;
-constexpr float cut = 4.f;
+constexpr float cut = 3.f;
 
 void fill(Drawing d, const Point* p, int n, Color c)
 {
@@ -64,12 +64,12 @@ void wordmark(Drawing d) noexcept
     d.x += 21 * d.scale;
     d.y += 25 * d.scale;
     constexpr Color blush{1.f, 0.59f, 0.72f};
-    // "2" - accent colour, angled stroke ends
-    quad(d, 0, 0, 26, 6, blush, false, true, false, true);
+    // "2" - accent colour, angled free ends only so strokes stay joined
+    quad(d, 0, 0, 26, 6, blush, false, true, false, false);
     quad(d, 20, 6, 6, 11, blush);
     quad(d, 0, 17, 26, 6, blush);
     quad(d, 0, 23, 6, 11, blush);
-    quad(d, 0, 34, 26, 6, blush, true, false, true, false);
+    quad(d, 0, 34, 26, 6, blush, false, false, true, false);
     // "F"
     quad(d, 36, 0, 6, 40, white);
     quad(d, 36, 0, 24, 6, white, false, true, false, false);
