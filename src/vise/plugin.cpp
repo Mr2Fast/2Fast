@@ -52,6 +52,7 @@ struct Session {
     std::uint64_t save_at = 0;
     std::uint64_t online_at = 0;
     bool network_safe = false;
+    bool online_seen = false;
     std::unique_ptr<fast::update::Updater> updater;
 };
 
@@ -321,6 +322,14 @@ void VISE_CALL on_tick(void*, double)
         if (!session.network_safe)
             session.network_safe = fast::online::mark_safe(game);
         fast::online::poll(game, session.menu.online);
+        if (session.menu.online.signed_in) {
+            if (!session.online_seen) {
+                session.online_seen = true;
+                session.host.log(VISE_LOG_INFO, "2Fast: online session detected");
+            }
+        } else {
+            session.online_seen = false;
+        }
         if (panel == Panel::visible)
             display = session.menu;
     }

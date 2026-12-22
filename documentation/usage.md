@@ -1,6 +1,6 @@
 # Using the menu
 
-2Fast starts closed. Press **Insert** in story mode to open it in the top-left corner. The world keeps running while the menu is open, and you can still walk, look around and drive.
+2Fast starts closed. Press **Insert** in story mode or an online session to open it in the top-left corner. The world keeps running while the menu is open, and you can still walk, look around and drive.
 
 ## Controls
 
@@ -86,6 +86,17 @@ The 18 locations are Vice City Coast, Eastern Metro, Urban Overpass, Vice City N
 | Option | What it does |
 | --- | --- |
 | Time of day | Use Left and Right to pick an hour, then Select to set it. Time keeps running afterwards. |
+
+### Online
+
+Works in FasterMP-style online sessions and in story mode. Home shows live session status next to Online, and the Online page lists the roster.
+
+| Option | What it does |
+| --- | --- |
+| Session status | Story mode shows Offline. A signed-in session shows how many players are online. |
+| Player #N | Teleports to online player N. The note shows their coordinates. |
+
+ESP markers and the aimbot use the same roster, so online players get markers and lock-on in both modes.
 
 ### Aim
 

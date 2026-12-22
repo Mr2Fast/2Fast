@@ -1,6 +1,8 @@
 #include "pages.hpp"
 #include "menu/menu.hpp"
 
+#include <cstdio>
+
 namespace fast::pages {
 
 static constexpr Row categories[] = {
@@ -22,9 +24,20 @@ PageView home_view(const Menu&) noexcept
     return {"Home", static_cast<int>(std::size(categories))};
 }
 
-Row home_row(const Menu&, int index) noexcept
+Row home_row(const Menu& menu, int index) noexcept
 {
-    return categories[index];
+    Row row = categories[index];
+    if (row.target.kind == PageKind::online) {
+        if (!menu.online.checked) {
+            std::snprintf(row.value.data(), row.value.size(), "...");
+        } else if (!menu.online.signed_in) {
+            std::snprintf(row.value.data(), row.value.size(), "offline");
+        } else {
+            std::snprintf(row.value.data(), row.value.size(), "%u online",
+                          static_cast<unsigned>(menu.online.count));
+        }
+    }
+    return row;
 }
 
 }

@@ -6,6 +6,7 @@ All notable changes to 2Fast are listed here. The format follows [Keep a Changel
 
 ### Added
 
+- Works in FasterMP-style online sessions: Home shows live session status next to Online, the Online page lists the roster, ESP and the aimbot include online players, and `vise.log` announces when a session is detected.
 - Aimbot with options for enable, aim bone, smoothing, range, target filter, only-while-aiming, prediction and auto-fire.
 - Advanced aimbot lock selection: lock priority (Nearest, Crosshair, Weakest), an aim cone that gates candidates around the camera, and a line-of-sight check that fails open. The aimbot now runs from the plugin tick and also considers online players from the FasterMP roster.
 - Esp page: online player markers with index tags, distance and health rails, plus Nova, Classic and Ghost visual styles. Nova is the house style: blush diamonds with slanted ticks.
@@ -14,6 +15,7 @@ All notable changes to 2Fast are listed here. The format follows [Keep a Changel
 
 ### Changed
 
+- Documentation and the menu no longer claim story-mode only; 2Fast targets story mode and FasterMP-style online sessions.
 - The menu header wordmark now renders in Pricedown, the GTA-logo lettering, instead of hand-drawn block glyphs. The font is embedded and licensed under the Typodermic free-use terms.
 - The menu opens with Insert instead of F3.
 - Rebranded from Veyron to 2Fast: new name, wordmark, logo, `2Fast.ini` settings file and `plugins/2Fast` folder. The updater now checks the Mr2Fast/2Fast repository.

@@ -1,6 +1,6 @@
 # Installing 2Fast
 
-2Fast is a single plugin file, `2Fast.asi`, loaded by VISE. It only works in offline story mode.
+2Fast is a single plugin file, `2Fast.asi`, loaded by VISE. It works in story mode and in FasterMP-style online sessions.
 
 ## Requirements
 
@@ -21,7 +21,7 @@ Insert opens the menu, so make sure nothing else in your setup uses Insert.
 1. Download `2Fast-<version>-windows-x64.zip` from the [latest release](https://github.com/Mr2Fast/2Fast/releases/latest).
 2. Close the game.
 3. Extract the zip and copy `2Fast.asi` into the `plugins` folder that VISE loads plugins from. That is the folder that already holds other `.asi` plugins such as `vise-menu.asi`.
-4. Start the game and load story mode.
+4. Start the game and load story mode, or join an online session.
 5. Press **Insert**. The menu opens in the top-left corner.
 
 `vise.log` should contain a line like `2Fast: ready, v0.4.1, ABI 1.10, GTA VI 1.0.2.1, closed (Insert)`.

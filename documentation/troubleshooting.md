@@ -36,6 +36,8 @@ Most problems show up in `vise.log`. Every 2Fast message starts with `2Fast:`.
 
 **A gameplay option says “Free roam only”.** Finish or leave the mission first.
 
+**The Online page says Offline.** You are in story mode, or the session native has not answered yet. Wait a second after joining a FasterMP-style server and open the page again. Other online setups that do not expose the session native will also show Offline; 2Fast logs `2Fast: online session detected` when it finds one.
+
 **Clear wanted & heat messages.** “Stars cleared. No heat found.” means there was no lingering heat to clear. “No stars or heat found” means there was nothing to clear at all. “Heat clear unavailable” or “Heat check timed out” means the heat part could not run; heat clearing only works on GTA VI 1.0.2.1. Include the exact message if you report a problem.
 
 **Teleport says “No ground found there”.** The destination did not finish loading in time, so 2Fast left you where you were. Try again, or set the waypoint a little to the side.

@@ -4,9 +4,9 @@ Thanks for helping out. This guide covers what fits the project and how to get a
 
 ## Scope
 
-2Fast is a menu for **offline GTA VI story mode**. Contributions that add online features, bypass anti-cheat, affect other players or hide the plugin from the game will be closed.
+2Fast is a menu for **GTA VI story mode and FasterMP-style online sessions**. Contributions that bypass anti-cheat, hide the plugin from the game or change other players' state will be closed.
 
-Good contributions include new story-mode options, fixes, controller support, performance work, tests and documentation.
+Good contributions include new story-mode and online options, fixes, controller support, performance work, tests and documentation.
 
 ## Before you start
 

@@ -5,7 +5,7 @@
 <h1 align="center">2Fast</h1>
 
 <p align="center">
-  A compact mod menu for offline GTA VI story mode, built on the VISE plugin SDK.
+  A compact mod menu for GTA VI story mode and FasterMP-style online sessions, built on the VISE plugin SDK.
 </p>
 
 <p align="center">
@@ -34,6 +34,7 @@ This project is in early development and contributions are highly appreciated
 - **World**: set the time of day
 - **Aim**: lock-on aimbot with bone choice, aim cone, lock priority, line of sight, prediction and auto-fire
 - **Esp**: online player markers with index tags, distance, health rails and three visual styles
+- **Online**: FasterMP session roster with teleport to players, live session status on Home, and ESP and aimbot that include online players
 - **Settings**: UI scale, panel opacity and remembered toggles, saved to `2Fast.ini` with your spawn options, favorites and recent cars
 - Full controller support, with native DualSense and DualSense Edge input over USB or Bluetooth
 - Button prompts that follow the device you are using
@@ -44,7 +45,7 @@ This project is in early development and contributions are highly appreciated
 
 | | Supported |
 | --- | --- |
-| Game | GTA VI 1.0.2.1, offline story mode |
+| Game | GTA VI 1.0.2.1, story mode and FasterMP-style online sessions |
 | Plugin host | VISE 0.9.5 (ABI 1.10) |
 | System | Windows 10 or 11, x64 |
 
@@ -54,7 +55,7 @@ This project is in early development and contributions are highly appreciated
 
 1. Download `2Fast-<version>-windows-x64.zip` from the [latest release](https://github.com/Mr2Fast/2Fast/releases/latest).
 2. Close the game and copy `2Fast.asi` into your VISE `plugins` folder.
-3. Load story mode and press **Insert**.
+3. Load story mode or join an online session and press **Insert**.
 
 See the [installation guide](documentation/installation.md) for checksums, updating and removal.
 
@@ -96,7 +97,7 @@ Join the [2Fast community on Fluxer](https://fluxer.gg/JafHQNAH) for help, feedb
 
 ## Contributing
 
-Bug reports, ideas and pull requests are welcome. Read the [contributing guide](CONTRIBUTING.md) first. 2Fast is for offline story mode only, so online features will not be accepted.
+Bug reports, ideas and pull requests are welcome. Read the [contributing guide](CONTRIBUTING.md) first. 2Fast targets story mode and FasterMP-style online sessions, so online features are welcome.
 
 ## License
 
