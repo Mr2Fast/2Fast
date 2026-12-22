@@ -1,0 +1,160 @@
+# Changelog
+
+All notable changes to Veyron are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Veyron uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.4.4] - 2026-12-21
+
+### Added
+
+- Car lists show the game's own photo of the selected car in a card next to the menu, with its name and class. Photos are read from your game's `ttdb_ui.ttpf` while you browse, so no images ship with Veyron. 279 of the 329 cars have one.
+- Settings → Vehicle photos turns the photo card off. It is saved as `photos` in `Veyron.ini`, and Restore defaults turns it back on.
+- Updater. Once per session Veyron checks GitHub for a newer release. The next time you open the menu it asks whether to update: Update now, Later or Skip this version. Update now downloads the new `Veyron.asi`, checks its SHA-256 and swaps it in for the next game start, keeping the old one in `plugins/Veyron/backup`. Only releases built for your VISE ABI and game build are offered.
+- Settings → Check for updates turns the check off. While an update is waiting, Settings also shows Update Veyron.
+
+### Fixed
+
+- Menu text no longer switches to the default font after you browse a few pages. Veyron now draws all of its text from two shared textures instead of one per label, staying well inside the overlay's limit of 16 images shared by all plugins.
+
+## [0.4.3] - 2026-12-21
+
+### Added
+
+- Vehicle → Spawn vehicle spawns any of 329 cars in front of you. Browse 25 classes, search by name, pin favorites, or respawn one of your last 10 cars from Recent.
+- Spawn options: Warp in, Delete previous, Unlocked & ready and Remove tracker. All four are on by default and saved in `Veyron.ini` with your favorites and recent cars.
+- Vehicle → Wash vehicle.
+- Pin a car with F or the left face button (Square, X).
+
+### Changed
+
+- The menu is now a nested page tree. Back returns to the page you came from, and deeper pages show their path above the title.
+- Restore defaults also turns all spawn options back on. Favorites and recent cars stay.
+- Built against the VISE 0.9.5 SDK. ABI 1.10 is unchanged.
+
+## [0.4.2] - 2026-12-20
+
+### Added
+
+- The harbor header photo is built into `Veyron.asi`, so the menu shows it without any extra files. A PNG at `plugins/Veyron/banner.png` still replaces it.
+
+### Changed
+
+- Menu text uses Oswald for titles and prompts and Outfit for rows, the same fonts as the VISE site, drawn by Veyron at the exact size for your resolution and scale.
+- Square corners on the selection bar, toggles, key caps and scroll bar, and the VISE site's pink.
+
+### Fixed
+
+- Menu text looked wobbly, mostly while the panel slid in or at resolutions above 1080p. Page titles were drawn from line segments and text landed between pixels. Text and panel edges now snap to whole pixels.
+
+## [0.4.1] - 2026-12-20
+
+### Added
+
+- Toggles are saved to `Veyron.ini` and turn back on when the game starts.
+- Settings → Remember toggles switches saving toggles off. Restore defaults leaves your toggles alone.
+
+### Changed
+
+- Auto flip now triggers when the car is tilted past about 60° and nearly stopped, including on its side. Slow helicopters and idle boats are left alone.
+- Redrew the row icons as one consistent outline set.
+
+### Fixed
+
+- Vehicle god mode let cars take damage. It now blocks dents, smoke, flat tires and explosions, and repairs anything that gets through.
+
+## [0.4.0] - 2026-12-20
+
+### Added
+
+- Player toggles: God mode, Never wanted and Infinite stamina.
+- Vehicle toggles: Vehicle god mode and Auto flip.
+- Toggles stay active while the menu is closed, follow you when you switch characters and are undone when turned off.
+- Teleport page with To waypoint, 18 landmark locations and Undo teleport. Veyron loads the destination and finds the ground or water surface before placing you, and moves your vehicle with you. Back or F3 cancels a teleport in progress.
+
+### Changed
+
+- Home now lists Player, Vehicle, Teleport and World, followed by Settings, Controls and Close menu.
+
+## [0.3.3] - 2026-12-20
+
+### Fixed
+
+- Menu buttons no longer trigger game actions such as the phone, jump, crouch or radio while you navigate. Only the buttons and keys the menu uses are reserved, so movement and driving still work.
+
+## [0.3.2] - 2026-12-20
+
+### Changed
+
+- Movement, camera and driving stay active while the menu is open.
+- Controller navigation uses the D-pad only. The sticks no longer move the selection.
+
+### Fixed
+
+- The heat check could get stuck. It is now faster, can be cancelled, gives up after four seconds and logs its result.
+
+## [0.3.1] - 2026-12-20
+
+### Added
+
+- Clear wanted & heat also clears the red heat that lingers after a chase on GTA VI 1.0.2.1.
+
+### Changed
+
+- Gameplay options are grouped into Player, Vehicle and World, each with its own icon.
+- About 30% fewer draw calls on Home by caching the header artwork and controller lookup.
+
+## [0.3.0] - 2026-12-20
+
+### Added
+
+- Repair vehicle, Clear wanted level and Time of day with a 24-hour picker.
+- Actions run in free roam only and show their result in the menu.
+
+## [0.2.2] - 2026-12-20
+
+### Added
+
+- Optional photo header loaded from `plugins/Veyron/banner.png` and cropped to fit. Without it the header uses a plum gradient.
+
+## [0.2.1] - 2026-12-20
+
+### Changed
+
+- Refined the heading lettering and moved the Save failed indicator.
+
+## [0.2.0] - 2026-12-20
+
+### Added
+
+- Settings are saved to `Veyron.ini`: UI scale (80–125%), panel opacity (60–100%) and Restore defaults.
+- Controls page listing every binding.
+- Scrolling lists with a scrollbar and position counter.
+- Veyron wordmark and header artwork.
+- Button prompts that follow the device you last used, with PlayStation, Xbox and Nintendo labels.
+- A Save failed notice when `Veyron.ini` cannot be written. Your changes still apply for the session.
+
+## [0.1.2] - 2026-12-20
+
+### Added
+
+- Native DualSense and DualSense Edge support over USB and Bluetooth, shared with the game and read only.
+
+### Fixed
+
+- DualSense controllers did not respond when the runner did not expose them through SDL.
+
+## [0.1.1] - 2026-12-20
+
+### Added
+
+- Home and Settings pages, kept for the current session.
+- Controller support through SDL3 gamepads with an XInput fallback.
+
+## [0.1.0] - 2026-12-20
+
+### Added
+
+- First build as a VISE plugin (ABI 1.10) for GTA VI 1.0.2.1.
+- F3 opens and closes a test overlay in the top left. Veyron starts closed.
+
+[Unreleased]: https://github.com/itzdaimy/Veyron/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/itzdaimy/Veyron/releases/tag/v0.4.1

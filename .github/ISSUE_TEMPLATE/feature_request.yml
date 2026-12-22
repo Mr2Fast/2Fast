@@ -1,0 +1,42 @@
+name: Feature request
+description: Suggest a new option or an improvement to an existing one.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Veyron is for offline story mode only. Requests for online features, anti-cheat bypasses or anything that affects other players will be closed.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Player
+        - Vehicle
+        - Teleport
+        - World
+        - Settings
+        - Menu, controls or layout
+        - Something new
+    validations:
+      required: true
+
+  - type: textarea
+    id: idea
+    attributes:
+      label: What should Veyron do?
+      description: Describe the option and how you would use it in game.
+    validations:
+      required: true
+
+  - type: textarea
+    id: why
+    attributes:
+      label: Why is it useful?
+
+  - type: textarea
+    id: reference
+    attributes:
+      label: References
+      description: Other menus that have it, native names, research links or screenshots.

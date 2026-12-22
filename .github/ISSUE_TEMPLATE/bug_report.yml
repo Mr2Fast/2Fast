@@ -1,0 +1,87 @@
+name: Bug report
+description: Something in Veyron does not work as described.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Veyron only supports offline story mode. Please check [troubleshooting](https://github.com/itzdaimy/Veyron/blob/main/documentation/troubleshooting.md) first.
+
+  - type: input
+    id: veyron
+    attributes:
+      label: Veyron version
+      description: "Shown in `vise.log` as `Veyron: ready, v...`."
+      placeholder: 0.4.1
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: VISE version, game build and runner
+      placeholder: VISE 0.9.5, GTA VI 1.0.2.1, runner name and version
+    validations:
+      required: true
+
+  - type: dropdown
+    id: input
+    attributes:
+      label: Input device
+      multiple: true
+      options:
+        - Keyboard
+        - DualSense or DualSense Edge (USB)
+        - DualSense or DualSense Edge (Bluetooth)
+        - Xbox or other XInput controller
+        - Other controller
+    validations:
+      required: true
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: Include the page and row you used, and whether you were on foot or driving.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Press F3
+        2. Open Vehicle and turn on Vehicle god mode
+        3. ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+
+  - type: textarea
+    id: log
+    attributes:
+      label: Log lines
+      description: "Every line from `vise.log` that starts with `Veyron:`, plus any errors around them."
+      render: text
+
+  - type: textarea
+    id: settings
+    attributes:
+      label: Veyron.ini
+      description: The contents of `plugins/Veyron.ini`, if it exists.
+      render: ini
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I was playing offline story mode.
+          required: true
+        - label: I searched existing issues for this problem.
+          required: true

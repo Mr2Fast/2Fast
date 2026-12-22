@@ -1,0 +1,30 @@
+#pragma once
+
+#include "gameplay/vehicle/garage/garage.hpp"
+#include "gameplay/vehicle/spawn/options.hpp"
+#include "update/version.hpp"
+
+#include <cstdint>
+
+namespace veyron {
+
+struct Preferences {
+    std::uint8_t scale = 100;
+    std::uint8_t opacity = 95;
+    bool remember_toggles = true;
+    bool photos = true;
+    bool updates = true;
+    update::Version skip_update{};
+    std::uint8_t toggles = 0;
+    std::uint8_t spawn_options = default_spawn_options;
+    Favorites favorites;
+    Recent recent;
+
+    bool operator==(const Preferences&) const = default;
+    bool has(SpawnOption option) const noexcept { return (spawn_options & bit(option)) != 0; }
+};
+
+Preferences load_preferences() noexcept;
+bool save_preferences(const Preferences& preferences) noexcept;
+
+}

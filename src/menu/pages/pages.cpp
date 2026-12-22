@@ -1,0 +1,63 @@
+#include "pages.hpp"
+#include "menu/menu.hpp"
+
+namespace veyron::pages {
+
+PageView view(const Menu& menu, PageId page) noexcept
+{
+    switch (page.kind) {
+    case PageKind::home: return home_view(menu);
+    case PageKind::player: return player_view(menu);
+    case PageKind::vehicle: return vehicle_view(menu);
+    case PageKind::spawn: return spawn_view(menu);
+    case PageKind::search: return search_view(menu);
+    case PageKind::favorites: return favorites_view(menu);
+    case PageKind::recent: return recent_view(menu);
+    case PageKind::classes: return classes_view(menu);
+    case PageKind::class_cars: return class_cars_view(menu, page.argument);
+    case PageKind::spawn_options: return spawn_options_view(menu);
+    case PageKind::teleport: return teleport_view(menu);
+    case PageKind::world: return world_view(menu);
+    case PageKind::settings: return settings_view(menu);
+    case PageKind::controls: return controls_view(menu);
+    case PageKind::update: return update_view(menu);
+    }
+    return {};
+}
+
+Row row(const Menu& menu, PageId page, int index) noexcept
+{
+    if (index < 0 || index >= view(menu, page).rows)
+        return {};
+    switch (page.kind) {
+    case PageKind::home: return home_row(menu, index);
+    case PageKind::player: return player_row(menu, index);
+    case PageKind::vehicle: return vehicle_row(menu, index);
+    case PageKind::spawn: return spawn_row(menu, index);
+    case PageKind::search: return search_row(menu, index);
+    case PageKind::favorites: return favorites_row(menu, index);
+    case PageKind::recent: return recent_row(menu, index);
+    case PageKind::classes: return classes_row(menu, index);
+    case PageKind::class_cars: return class_cars_row(menu, page.argument, index);
+    case PageKind::spawn_options: return spawn_options_row(menu, index);
+    case PageKind::teleport: return teleport_row(menu, index);
+    case PageKind::world: return world_row(menu, index);
+    case PageKind::settings: return settings_row(menu, index);
+    case PageKind::controls: return controls_row(menu, index);
+    case PageKind::update: return update_row(menu, index);
+    }
+    return {};
+}
+
+Row car_row(const Menu& menu, std::uint16_t vehicle) noexcept
+{
+    Row row{.icon = Icon::car, .kind = RowKind::car, .vehicle = vehicle};
+    if (const auto* entry = catalog::vehicle(vehicle)) {
+        row.label = entry->name;
+        row.pinned = menu.preferences.favorites.contains(vehicle);
+        row.note = "Spawns it in front of you.";
+    }
+    return row;
+}
+
+}
