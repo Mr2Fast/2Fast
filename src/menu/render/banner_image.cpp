@@ -39,7 +39,6 @@ static void compose(Gdiplus::Graphics& graphics, float scale)
         else
             surface.FillRectangle(&brush, x, y, w, h);
     };
-    wordmark({api, 0, 0, scale});
 }
 
 static bool render_crop(Gdiplus::Bitmap& source, int w, int h, std::uint8_t* pixels)
@@ -119,9 +118,10 @@ Banner::Banner(const std::filesystem::path& path) noexcept
         return;
     try {
         std::vector<std::uint8_t> bgra(pixel_width * pixel_height * 4);
-        if (render_file(path, pixel_width, pixel_height, bgra.data()) ||
-            render_builtin(pixel_width, pixel_height, bgra.data()) ||
-            render_plain(pixel_width, pixel_height, bgra.data())) {
+        const bool file = render_file(path, pixel_width, pixel_height, bgra.data());
+        const bool builtin = !file && render_builtin(pixel_width, pixel_height, bgra.data());
+        const bool plain = !file && !builtin && render_plain(pixel_width, pixel_height, bgra.data());
+        if (file || builtin || plain) {
             for (size_t i = 0; i < bgra.size(); i += 4)
                 std::swap(bgra[i], bgra[i + 2]);
             pixels.swap(bgra);

@@ -204,3 +204,13 @@ DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 ```
+
+## Pricedown font
+
+`2Fast.asi` embeds Pricedown from `assets/fonts/pricedown/pricedown.ttf` (version 5.200) and draws the menu header wordmark with it. Pricedown is by Typodermic Fonts and is free for personal and commercial use. The file used here is from https://github.com/Mihael03/pricedown-font.
+
+```text
+Copyright (c) 1998-2024 Typodermic Fonts Inc.
+
+Pricedown is released free for personal and commercial use.
+```

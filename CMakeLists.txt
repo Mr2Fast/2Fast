@@ -41,6 +41,7 @@ include(cmake/embed.cmake)
 fast_embed("${CMAKE_CURRENT_BINARY_DIR}/generated/fonts.cpp" "menu/render/text/fonts.hpp" "fast::ui::fonts"
     "display=${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts/chakra-petch/chakra-petch-latin-700-normal.woff2"
     "body=${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts/inter/inter-latin-wght-normal.woff2"
+    "wordmark=${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts/pricedown/pricedown.ttf"
 )
 fast_embed("${CMAKE_CURRENT_BINARY_DIR}/generated/images.cpp" "menu/render/images.hpp" "fast::ui::images"
     "banner=${CMAKE_CURRENT_SOURCE_DIR}/assets/branding/banner-header.jpg"

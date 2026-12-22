@@ -56,8 +56,8 @@ private:
     Com<ID2D1DCRenderTarget> target;
     Com<ID2D1SolidColorBrush> brush;
     std::vector<Format> formats;
-    wchar_t families[2][64]{};
-    float cap_heights[4]{};
+    wchar_t families[3][64]{};
+    float cap_heights[5]{};
     bool registered = false;
     HDC dc = nullptr;
     HBITMAP bitmap = nullptr;

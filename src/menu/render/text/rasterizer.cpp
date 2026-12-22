@@ -6,12 +6,13 @@
 #include <cwchar>
 #include <iterator>
 #include <new>
+#include <span>
 
 namespace fast::ui {
 
 namespace {
 
-constexpr const wchar_t* family_prefixes[] = {L"Chakra Petch", L"Inter"};
+constexpr const wchar_t* family_prefixes[] = {L"Chakra Petch", L"Inter", L"Pricedown"};
 
 struct Style {
     unsigned family;
@@ -24,6 +25,7 @@ constexpr Style styles[] = {
     {1, DWRITE_FONT_WEIGHT_MEDIUM, 0.f},
     {1, DWRITE_FONT_WEIGHT_SEMI_BOLD, 0.f},
     {1, DWRITE_FONT_WEIGHT_NORMAL, 0.f},
+    {2, DWRITE_FONT_WEIGHT_BOLD, 0.f},
 };
 
 constexpr std::size_t format_limit = 64;
@@ -71,20 +73,33 @@ bool Rasterizer::load_fonts() noexcept
     Com<IDWriteFontSetBuilder1> builder;
     if (FAILED(factory->CreateFontSetBuilder(builder.GetAddressOf())))
         return false;
-    for (const auto source : {fonts::display, fonts::body}) {
-        Com<IDWriteFontFileStream> stream;
-        UINT64 size = 0;
-        const void* data = nullptr;
-        void* context = nullptr;
-        if (FAILED(factory->UnpackFontFile(DWRITE_CONTAINER_TYPE_WOFF2, source.data(),
-                                           static_cast<UINT32>(source.size()), stream.GetAddressOf())) ||
-            FAILED(stream->GetFileSize(&size)) || size > UINT32_MAX ||
-            FAILED(stream->ReadFileFragment(&data, 0, size, &context)))
-            return false;
+    const std::span<const unsigned char> sources[] = {fonts::display, fonts::body, fonts::wordmark};
+    for (std::size_t index = 0; index < std::size(sources); ++index) {
+        const auto& source = sources[index];
+        UINT64 size = source.size();
+        const void* data = source.data();
+        if (index < 2) {
+            // Chakra Petch and Inter ship as WOFF2; Pricedown ships as a raw TTF.
+            Com<IDWriteFontFileStream> stream;
+            const void* unpacked = nullptr;
+            void* context = nullptr;
+            if (FAILED(factory->UnpackFontFile(DWRITE_CONTAINER_TYPE_WOFF2, source.data(),
+                                               static_cast<UINT32>(source.size()), stream.GetAddressOf())) ||
+                FAILED(stream->GetFileSize(&size)) || size > UINT32_MAX ||
+                FAILED(stream->ReadFileFragment(&unpacked, 0, size, &context)))
+                return false;
+            data = unpacked;
+            Com<IDWriteFontFile> file;
+            const HRESULT created = loader->CreateInMemoryFontFileReference(
+                factory.Get(), data, static_cast<UINT32>(size), nullptr, file.GetAddressOf());
+            stream->ReleaseFileFragment(context);
+            if (FAILED(created) || FAILED(builder->AddFontFile(file.Get())))
+                return false;
+            continue;
+        }
         Com<IDWriteFontFile> file;
         const HRESULT created = loader->CreateInMemoryFontFileReference(
             factory.Get(), data, static_cast<UINT32>(size), nullptr, file.GetAddressOf());
-        stream->ReleaseFileFragment(context);
         if (FAILED(created) || FAILED(builder->AddFontFile(file.Get())))
             return false;
     }
@@ -127,7 +142,7 @@ bool Rasterizer::name_families() noexcept
             if (!families[f][0] && std::wcsncmp(name, family_prefixes[f], std::wcslen(family_prefixes[f])) == 0)
                 wcscpy_s(families[f], std::size(families[f]), name);
     }
-    return families[0][0] && families[1][0];
+    return families[0][0] && families[1][0] && families[2][0];
 }
 
 bool Rasterizer::prepare_target() noexcept

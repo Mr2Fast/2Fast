@@ -11,7 +11,7 @@
 
 namespace fast::ui {
 
-enum class Face : std::uint8_t { display, label, strong, body };
+enum class Face : std::uint8_t { display, label, strong, body, wordmark };
 
 class Rasterizer;
 
