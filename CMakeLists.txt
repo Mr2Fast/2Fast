@@ -140,6 +140,31 @@ add_library(Fast MODULE src/vise/buttons.cpp)
 target_link_libraries(Fast PRIVATE fast_core fast_windows)
 set_target_properties(Fast PROPERTIES PREFIX "" OUTPUT_NAME "2Fast" SUFFIX ".asi")
 
+# Standalone on-demand injector. Pure Win32, no VISE SDK linkage; talks to the
+# running game by resolving vise_core.dll exports and calling them remotely.
+add_executable(fast_loader src/loader/loader.cpp)
+target_compile_features(fast_loader PRIVATE cxx_std_20)
+target_compile_definitions(fast_loader PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+if(MSVC)
+    target_compile_options(fast_loader PRIVATE /W4 /permissive-)
+    set_target_properties(fast_loader PROPERTIES
+        MSVC_RUNTIME_LIBRARY "MultiThreaded"   # /MT: static CRT, self-contained
+        OUTPUT_NAME "2FastLoader")
+endif()
+
+# Optional deploy: stage the plugin for on-demand loading + drop the loader next
+# to vise_core.dll. Point FAST_RELEASE_ROOT at the VISE release root to enable.
+set(FAST_RELEASE_ROOT "" CACHE PATH "Deploy 2Fast.asi + 2FastLoader.exe into this VISE release root")
+if(FAST_RELEASE_ROOT)
+    add_custom_command(TARGET Fast POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${FAST_RELEASE_ROOT}/plugins/.disabled"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:Fast>"
+                "${FAST_RELEASE_ROOT}/plugins/.disabled/2Fast.asi")
+    add_custom_command(TARGET fast_loader POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:fast_loader>"
+                "${FAST_RELEASE_ROOT}/2FastLoader.exe")
+endif()
+
 include(CTest)
 if(BUILD_TESTING)
     add_test(NAME sdk_host COMMAND "${vise_sdk_SOURCE_DIR}/bin/vise-sdk-host.exe" "$<TARGET_FILE:Fast>")
