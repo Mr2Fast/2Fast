@@ -46,7 +46,7 @@ $notes.Add('## Install')
 $notes.Add('')
 $notes.Add("1. Download ``2Fast-$Version-windows-x64.zip`` and extract it.")
 $notes.Add('2. Close the game, then copy `2Fast.asi` into your VISE `plugins` folder.')
-$notes.Add('3. Start story mode and press **F3** to open the menu.')
+$notes.Add('3. Start the game, story mode or an online session, and press **Insert** to open the menu.')
 $notes.Add('')
 $notes.Add("To update, replace ``2Fast.asi`` and keep ``2Fast.ini``. See the [installation guide]($guide) for requirements and removal.")
 
