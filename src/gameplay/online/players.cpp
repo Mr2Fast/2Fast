@@ -30,16 +30,22 @@ void poll(vise::game::NativeInvoker game, State& state) noexcept
     state.checked = true;
     state.signed_in = false;
     state.count = 0;
+    state.diag_signed = -1;
+    state.diag_valid = 0;
 
     const auto session = read_int(game, kSignedOnline);
-    if (!session || !*session)
-        return;
-    state.signed_in = true;
+    if (session)
+        state.diag_signed = *session ? 1 : 0;
+    const bool official_online = session.has_value() && *session != 0;
 
+    // sixm / FasterMP runs its own UDP netcode and can leave the official
+    // signed-online flag false, so enumerate the network player slots either
+    // way and treat any live slot as proof of a session.
     for (int index = 0; index < scan_limit && state.count < max_players; ++index) {
         const auto valid = read_int(game, kIndexValid, index);
         if (!valid || !*valid)
             continue;
+        ++state.diag_valid;
         const auto active = read_int(game, kPlayerActive, index);
         if (!active || !*active)
             continue;
@@ -54,6 +60,8 @@ void poll(vise::game::NativeInvoker game, State& state) noexcept
         state.peds[state.count] = *ped;
         ++state.count;
     }
+
+    state.signed_in = official_online || state.diag_valid > 0 || state.count > 0;
 }
 
 }

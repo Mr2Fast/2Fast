@@ -16,6 +16,11 @@ struct State {
     bool checked = false;
     bool signed_in = false;
     unsigned count = 0;
+    // Diagnostics surfaced by the plugin's one-shot probe log. diag_signed is
+    // -1 when the signed-online native call failed, else its 0/1 return value;
+    // diag_valid counts network player indices that reported valid.
+    int diag_signed = -1;
+    int diag_valid = 0;
     std::array<std::uint8_t, max_players> indices{};
     std::array<std::array<float, 3>, max_players> positions{};
     std::array<vise::NativeHandle, max_players> peds{};

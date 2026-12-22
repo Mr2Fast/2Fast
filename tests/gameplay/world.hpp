@@ -38,6 +38,7 @@ struct World {
     bool focused = false;
     bool collision = true;
     bool online_signed = false;
+    int online_slots = 0;
     vise::Vec3 position{10, 20, 30};
     float heading = 1.5f;
     int moves = 0;
@@ -78,6 +79,13 @@ struct World {
             require(!call.arg_count, hash);
             call.return_count = 1;
             call.returns[0] = online_signed ? 1 : 0;
+            return VISE_OK;
+        }
+        if (hash == 0xA1256E98DAA5A109ULL || hash == 0x968C1ECA47202CF2ULL) {  // NETWORK_IS_PLAYER_INDEX_VALID / NETWORK_IS_PLAYER_ACTIVE
+            require(call.arg_count == 1, hash);
+            const long long index = static_cast<long long>(call.args[0]);
+            call.return_count = 1;
+            call.returns[0] = (online_slots > 0 && index < online_slots) ? 1 : 0;
             return VISE_OK;
         }
         if (hash == 0x7A229EFFC2F1539CULL) {  // NETWORK_SET_SCRIPT_IS_SAFE_FOR_NETWORK_GAME
@@ -145,7 +153,7 @@ struct World {
             require(!count, hash);
             return number(mission);
         case PLAYER::GET_PLAYER_PED:
-            require(count == 1 && args[0] == 0, hash);
+            require(count == 1, hash);
             return handle(player);
         case PLAYER::PLAYER_PED_ID:
             require(!count, hash);

@@ -166,6 +166,10 @@ if(BUILD_TESTING)
     target_link_libraries(heat_tests PRIVATE fast_gameplay)
     add_test(NAME heat COMMAND heat_tests)
 
+    add_executable(online_tests tests/gameplay/online.cpp)
+    target_link_libraries(online_tests PRIVATE fast_gameplay)
+    add_test(NAME online COMMAND online_tests)
+
     add_executable(dualsense_tests tests/input/dualsense.cpp)
     target_link_libraries(dualsense_tests PRIVATE fast_input)
     add_test(NAME dualsense COMMAND dualsense_tests)

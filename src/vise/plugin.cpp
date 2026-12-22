@@ -20,6 +20,7 @@
 #include <cstdio>
 #include <memory>
 #include <mutex>
+#include <string>
 #include <string_view>
 
 static_assert(VISE_ABI_MAJOR == FAST_VISE_ABI_MAJOR && VISE_ABI_MINOR == FAST_VISE_ABI_MINOR);
@@ -53,6 +54,8 @@ struct Session {
     std::uint64_t online_at = 0;
     bool network_safe = false;
     bool online_seen = false;
+    bool online_probe = false;
+    std::uint32_t online_count = 0;
     std::unique_ptr<fast::update::Updater> updater;
 };
 
@@ -322,13 +325,23 @@ void VISE_CALL on_tick(void*, double)
         if (!session.network_safe)
             session.network_safe = fast::online::mark_safe(game);
         fast::online::poll(game, session.menu.online);
-        if (session.menu.online.signed_in) {
-            if (!session.online_seen) {
-                session.online_seen = true;
-                session.host.log(VISE_LOG_INFO, "2Fast: online session detected");
-            }
-        } else {
-            session.online_seen = false;
+        const auto& online = session.menu.online;
+        if (!session.online_probe) {
+            session.online_probe = true;
+            session.host.log(VISE_LOG_INFO,
+                "2Fast: online probe signed_online=" + std::to_string(online.diag_signed) +
+                " network_safe=" + (session.network_safe ? "1" : "0") +
+                " valid_indices=" + std::to_string(online.diag_valid) +
+                " players=" + std::to_string(online.count));
+        }
+        if (online.signed_in != session.online_seen || online.count != session.online_count) {
+            session.online_seen = online.signed_in;
+            session.online_count = online.count;
+            session.host.log(VISE_LOG_INFO,
+                "2Fast: online state signed=" + std::to_string(online.signed_in) +
+                " players=" + std::to_string(online.count) +
+                " signed_online=" + std::to_string(online.diag_signed) +
+                " valid_indices=" + std::to_string(online.diag_valid));
         }
         if (panel == Panel::visible)
             display = session.menu;
