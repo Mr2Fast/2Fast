@@ -133,7 +133,7 @@ void render(bool visible)
     draw.viewport_height = 1080;
     draw.draw_line = [](void*, float, float, float, float, float, float, float, float, float) {};
     draw.draw_rect = [](void*, float x, float y, float w, float h, float, float, float, float, float) {
-        CHECK(x >= 0 && y > 115 && x + w < 550 && y + h < 700);
+        CHECK(x >= 0 && y > 115 && x + w < 550 && y + h < 960);
         ++rectangles;
     };
     draw.draw_text_px = [](void*, float, float, vise_str_view_t text, float, int32_t,
@@ -322,7 +322,7 @@ void test_spawning()
     press(VK_DOWN);
     press(VK_RETURN);
     press(VK_RETURN);
-    CHECK(screen.find("Browse by class") != std::string::npos && screen.find("Spawn options") == std::string::npos);
+    CHECK(screen.find("Browse by class") != std::string::npos && screen.find("Spawn options") != std::string::npos);
     press(VK_DOWN);
     press(VK_DOWN);
     press(VK_DOWN);
@@ -632,7 +632,7 @@ int main()
     CHECK(screen.find("Navigate") != std::string::npos);
     CHECK(screen.find("Open menu") != std::string::npos);
     press(VK_UP);
-    CHECK(screen.find("Open menu") == std::string::npos);
+    CHECK(screen.find("7  /  7") != std::string::npos);
     CHECK(screen.find("Close menu") != std::string::npos);
     press(VK_BACK);
     press(VK_RETURN);

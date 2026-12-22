@@ -16,7 +16,7 @@ struct Level {
 class Navigator {
 public:
     static constexpr int max_depth = 6;
-    static constexpr int window = 4;
+    static constexpr int window = 11;
 
     PageId page() const noexcept { return levels[depth - 1].page; }
     int row() const noexcept { return levels[depth - 1].row; }

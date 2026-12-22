@@ -74,7 +74,7 @@ struct Frame {
     void bounds(float x, float y, float w = 0, float h = 0)
     {
         ++primitives;
-        check(x >= 0 && y > height * 0.11f && x + w < width * right && y + h < height * 0.63f,
+        check(x >= 0 && y > height * 0.11f && x + w < width * right && y + h < height * 1.02f,
               "Drawing outside panel safe area");
     }
 

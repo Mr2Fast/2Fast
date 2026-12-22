@@ -52,10 +52,10 @@ void test_tree()
     CHECK(menu.car_list() && menu.selected().kind == RowKind::car);
 
     menu.handle(Action::right);
-    CHECK(menu.row() == 4 && menu.navigator.first() == 1);
+    CHECK(menu.row() == 11 && menu.navigator.first() == 1);
     for (int i = 0; i < 10; ++i)
         menu.handle(Action::right);
-    CHECK(menu.row() == 29 && menu.navigator.first() == 26);
+    CHECK(menu.row() == 29 && menu.navigator.first() == 19);
     menu.handle(Action::down);
     CHECK(menu.row() == 0 && menu.navigator.first() == 0);
     menu.handle(Action::left);
