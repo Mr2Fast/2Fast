@@ -143,6 +143,10 @@ Command Menu::choose(const Row& row) noexcept
             toggle_aim(row.aim);
             return {};
         }
+        if (row.esp != esp::Field::none) {
+            toggle_esp(row.esp);
+            return {};
+        }
         if (row.toggle != Toggle::none)
             preferences.toggles ^= bit(row.toggle);
         else if (row.option != SpawnOption::none)
@@ -158,6 +162,10 @@ Command Menu::choose(const Row& row) noexcept
         break;
     }
     if (row.aim != aim::Field::none) {
+        adjust(row, 1, true);
+        return {};
+    }
+    if (row.esp != esp::Field::none) {
         adjust(row, 1, true);
         return {};
     }
@@ -186,6 +194,10 @@ void Menu::adjust(const Row& row, int step, bool cycle) noexcept
 {
     if (row.aim != aim::Field::none) {
         adjust_aim(row.aim, step, cycle);
+        return;
+    }
+    if (row.esp != esp::Field::none) {
+        adjust_esp(row.esp, step, cycle);
         return;
     }
     if (row.tool == Tool::set_time) {
@@ -239,6 +251,14 @@ void Menu::adjust_aim(aim::Field field, int step, bool cycle) noexcept
     case aim::Field::filter:
         aim.filter = static_cast<std::uint8_t>((aim.filter + aim::filter_count + step) % aim::filter_count);
         break;
+    case aim::Field::priority:
+        aim.priority = static_cast<std::uint8_t>((aim.priority + aim::priority_count + step) % aim::priority_count);
+        break;
+    case aim::Field::fov: {
+        const int next = static_cast<int>(aim.fov) + 5 * step;
+        aim.fov = static_cast<std::uint8_t>(cycle && next > 90 ? 10 : std::clamp(next, 10, 90));
+        break;
+    }
     case aim::Field::range: {
         const int next = static_cast<int>(aim.range) + 5 * step;
         aim.range = static_cast<std::uint8_t>(cycle && next > 200 ? 5 : std::clamp(next, 5, 200));
@@ -263,6 +283,36 @@ void Menu::toggle_aim(aim::Field field) noexcept
     case aim::Field::only_aiming: aim.only_aiming = !aim.only_aiming; break;
     case aim::Field::prediction: aim.prediction = !aim.prediction; break;
     case aim::Field::auto_fire: aim.auto_fire = !aim.auto_fire; break;
+    case aim::Field::los: aim.los = !aim.los; break;
+    default:
+        break;
+    }
+    result = ToolResult::none;
+}
+
+void Menu::adjust_esp(esp::Field field, int step, bool cycle) noexcept
+{
+    (void)cycle;
+    auto& esp = preferences.esp;
+    switch (field) {
+    case esp::Field::style:
+        esp.style = static_cast<std::uint8_t>((esp.style + esp::style_count + step) % esp::style_count);
+        break;
+    default:
+        break;
+    }
+    result = ToolResult::none;
+}
+
+void Menu::toggle_esp(esp::Field field) noexcept
+{
+    auto& esp = preferences.esp;
+    switch (field) {
+    case esp::Field::enabled: esp.enabled = !esp.enabled; break;
+    case esp::Field::players: esp.players = !esp.players; break;
+    case esp::Field::tags: esp.tags = !esp.tags; break;
+    case esp::Field::distance: esp.distance = !esp.distance; break;
+    case esp::Field::health: esp.health = !esp.health; break;
     default:
         break;
     }

@@ -17,7 +17,6 @@ constexpr std::uint64_t kEntityCoords = 0x6C660BB25792A0F9ULL;
 constexpr std::uint64_t kSafeForNetwork = 0x7A229EFFC2F1539CULL;
 
 constexpr int scan_limit = 64;
-constexpr unsigned max_players = 12;
 
 }
 
@@ -52,6 +51,7 @@ void poll(vise::game::NativeInvoker game, State& state) noexcept
             continue;
         state.indices[state.count] = static_cast<std::uint8_t>(index);
         state.positions[state.count] = {position->x, position->y, position->z};
+        state.peds[state.count] = *ped;
         ++state.count;
     }
 }

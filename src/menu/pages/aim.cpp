@@ -9,13 +9,14 @@ namespace {
 
 constexpr std::string_view bone_names[] = {"Head", "Chest", "Pelvis"};
 constexpr std::string_view filter_names[] = {"Everyone", "Enemies", "Players only"};
+constexpr std::string_view priority_names[] = {"Nearest", "Crosshair", "Weakest"};
 
 } // namespace
 
 PageView aim_view(const Menu& menu) noexcept
 {
     (void)menu;
-    return {"Aim", 8};
+    return {"Aim", 11};
 }
 
 Row aim_row(const Menu& menu, int index) noexcept
@@ -58,9 +59,26 @@ Row aim_row(const Menu& menu, int index) noexcept
     case 6:
         return {.label = "Prediction", .icon = Icon::clock, .kind = RowKind::toggle, .aim = aim::Field::prediction,
                 .on = aim.prediction, .note = "Lead moving targets."};
-    default:
+    case 7:
         return {.label = "Auto-fire", .icon = Icon::shield, .kind = RowKind::toggle, .aim = aim::Field::auto_fire,
                 .on = aim.auto_fire, .note = "Fire at the locked target."};
+    case 8: {
+        Row row{.label = "Lock priority", .icon = Icon::star, .kind = RowKind::choice,
+                .aim = aim::Field::priority, .note = "Which target wins the lock."};
+        const auto name = priority_names[aim.priority % aim::priority_count];
+        format(row, "%.*s", static_cast<int>(name.size()), name.data());
+        return row;
+    }
+    case 9: {
+        Row row{.label = "Aim cone", .icon = Icon::globe, .kind = RowKind::choice, .aim = aim::Field::fov,
+                .note = "Only lock targets inside this cone."};
+        format(row, "%d\u00B0", aim.fov);
+        return row;
+    }
+    default:
+        return {.label = "Line of sight", .icon = Icon::shield, .kind = RowKind::toggle,
+                .aim = aim::Field::los, .on = aim.los,
+                .note = "Only lock targets you can actually see."};
     }
 }
 

@@ -10,6 +10,7 @@ static constexpr Row categories[] = {
     {.label = "World", .icon = Icon::globe, .kind = RowKind::link, .target = {PageKind::world}},
     {.label = "Online", .icon = Icon::person, .kind = RowKind::link, .target = {PageKind::online}},
     {.label = "Aim", .icon = Icon::bolt, .kind = RowKind::link, .target = {PageKind::aim}},
+    {.label = "Esp", .icon = Icon::person, .kind = RowKind::link, .target = {PageKind::esp}},
     {.label = "Server files", .icon = Icon::download, .kind = RowKind::link, .target = {PageKind::server}},
     {.label = "Settings", .icon = Icon::sliders, .kind = RowKind::link, .target = {PageKind::settings}},
     {.label = "Controls", .icon = Icon::pad, .kind = RowKind::link, .target = {PageKind::controls}},

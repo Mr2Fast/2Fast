@@ -21,6 +21,7 @@ PageView view(const Menu& menu, PageId page) noexcept
     case PageKind::online: return online_view(menu);
     case PageKind::server: return server_view(menu);
     case PageKind::aim: return aim_view(menu);
+    case PageKind::esp: return esp_view(menu);
     case PageKind::settings: return settings_view(menu);
     case PageKind::controls: return controls_view(menu);
     case PageKind::update: return update_view(menu);
@@ -48,6 +49,7 @@ Row row(const Menu& menu, PageId page, int index) noexcept
     case PageKind::online: return online_row(menu, index);
     case PageKind::server: return server_row(menu, index);
     case PageKind::aim: return aim_row(menu, index);
+    case PageKind::esp: return esp_row(menu, index);
     case PageKind::settings: return settings_row(menu, index);
     case PageKind::controls: return controls_row(menu, index);
     case PageKind::update: return update_row(menu, index);

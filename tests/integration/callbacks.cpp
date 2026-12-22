@@ -162,7 +162,7 @@ void step(bool visible)
     const bool captured = bridge_available && polls != previous_polls;
     CHECK(pad_blocked == captured);
     if (captured) {
-        std::set<int> menu_keys{VK_F3, VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT, VK_RETURN, VK_BACK};
+        std::set<int> menu_keys{VK_INSERT, VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT, VK_RETURN, VK_BACK};
         menu_keys.insert(extra_keys.begin(), extra_keys.end());
         CHECK(blocked_keys == menu_keys);
     } else {
@@ -189,8 +189,8 @@ void step(bool visible)
 
 void toggle()
 {
-    key(nullptr, VK_F3, 1, 0);
-    key(nullptr, VK_F3, 0, 0);
+    key(nullptr, VK_INSERT, 1, 0);
+    key(nullptr, VK_INSERT, 0, 0);
 }
 
 void press(unsigned vk)
@@ -222,7 +222,7 @@ void test_tools()
     step(true);
     CHECK(world.repairs == 1 && world.tyres == 255 && world.health == 3);
     press(VK_BACK);
-    CHECK(screen.find("2  /  10") != std::string::npos);
+    CHECK(screen.find("2  /  11") != std::string::npos);
     press(VK_UP);
     press(VK_RETURN);
     CHECK(screen.find("Vehicle repaired") == std::string::npos);
@@ -277,7 +277,7 @@ void test_tools()
     CHECK(screen.find("Could not confirm") != std::string::npos);
     world.apply = true;
     press(VK_BACK);
-    CHECK(screen.find("4  /  10") != std::string::npos);
+    CHECK(screen.find("4  /  11") != std::string::npos);
     press(VK_UP);
     press(VK_UP);
     press(VK_UP);
@@ -438,14 +438,14 @@ int main()
     toggle();
     step(false);
     key(nullptr, VK_F4, 1, 0);
-    key(nullptr, VK_INSERT, 1, 0);
-    key(nullptr, VK_F3, 1, VISE_KEY_MOD_ALT);
+    key(nullptr, VK_F5, 1, 0);
+    key(nullptr, VK_INSERT, 1, VISE_KEY_MOD_ALT);
     step(false);
-    key(nullptr, VK_F3, 1, VISE_KEY_MOD_SHIFT);
+    key(nullptr, VK_INSERT, 1, VISE_KEY_MOD_SHIFT);
     render(false);
     step(true);
-    key(nullptr, VK_F3, 1, VISE_KEY_MOD_REPEAT);
-    key(nullptr, VK_F3, 0, 0);
+    key(nullptr, VK_INSERT, 1, VISE_KEY_MOD_REPEAT);
+    key(nullptr, VK_INSERT, 0, 0);
     step(true);
     toggle();
     step(false);
@@ -456,12 +456,12 @@ int main()
     step(true);
     pad.y = -32767;
     step(true);
-    CHECK(screen.find("10  /  10") != std::string::npos);
+    CHECK(screen.find("11  /  11") != std::string::npos);
     step(true);
     pad = {};
     fail_controls = true;
     press(VK_DOWN);
-    CHECK(screen.find("1  /  10") != std::string::npos);
+    CHECK(screen.find("1  /  11") != std::string::npos);
     fail_controls = false;
     step(true);
     toggle();
@@ -514,7 +514,7 @@ int main()
     step(true);
     CHECK(screen.find("Teleport") != std::string::npos);
     pad.select = false;
-    for (int i = 0; i < 7; ++i) {
+    for (int i = 0; i < 8; ++i) {
         pad.y = 32767;
         step(true);
         pad.y = 0;
@@ -599,10 +599,10 @@ int main()
     step(true);
     clock_ms += 400;
     step(true);
-    CHECK(screen.find("1  /  10") != std::string::npos);
+    CHECK(screen.find("1  /  11") != std::string::npos);
     pad.y = 0;
     step(true);
-    for (int i = 0; i < 7; ++i) {
+    for (int i = 0; i < 8; ++i) {
         pad.y = 32767;
         step(true);
         pad.y = 0;
@@ -661,6 +661,7 @@ int main()
     press(VK_DOWN);
     press(VK_DOWN);
     press(VK_DOWN);
+    press(VK_DOWN);
     press(VK_RETURN);
     CHECK(screen.find("105%") != std::string::npos && screen.find("90%") != std::string::npos);
     press(VK_UP);
@@ -677,6 +678,7 @@ int main()
     step(false);
     toggle();
     step(true);
+    press(VK_DOWN);
     press(VK_DOWN);
     press(VK_DOWN);
     press(VK_DOWN);
@@ -712,6 +714,7 @@ int main()
     press(VK_DOWN);
     press(VK_DOWN);
     press(VK_DOWN);
+    press(VK_DOWN);
     press(VK_RETURN);
     CHECK(screen.find("110%") != std::string::npos);
     vise_plugin_shutdown(&host);
@@ -723,7 +726,7 @@ int main()
     CHECK(world.invincible.contains(world.player.lo) && world.stamina.contains(world.player.lo));
     toggle();
     step(true);
-    for (int i = 0; i < 7; ++i)
+    for (int i = 0; i < 8; ++i)
         press(VK_DOWN);
     press(VK_RETURN);
     press(VK_DOWN);

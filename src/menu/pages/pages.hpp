@@ -47,6 +47,8 @@ PageView online_view(const Menu& menu) noexcept;
 Row online_row(const Menu& menu, int index) noexcept;
 PageView aim_view(const Menu& menu) noexcept;
 Row aim_row(const Menu& menu, int index) noexcept;
+PageView esp_view(const Menu& menu) noexcept;
+Row esp_row(const Menu& menu, int index) noexcept;
 PageView server_view(const Menu& menu) noexcept;
 Row server_row(const Menu& menu, int index) noexcept;
 PageView settings_view(const Menu& menu) noexcept;

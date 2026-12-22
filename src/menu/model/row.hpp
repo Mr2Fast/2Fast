@@ -2,6 +2,7 @@
 
 #include "page.hpp"
 #include "gameplay/aim/options.hpp"
+#include "gameplay/esp/options.hpp"
 #include "gameplay/result.hpp"
 #include "gameplay/toggles.hpp"
 #include "gameplay/vehicle/catalog/vehicles.hpp"
@@ -32,6 +33,7 @@ struct Row {
     Setting setting = Setting::none;
     SpawnOption option = SpawnOption::none;
     aim::Field aim = aim::Field::none;
+    esp::Field esp = esp::Field::none;
     std::uint16_t vehicle = catalog::no_vehicle;
     std::string_view note;
     std::string_view detail;

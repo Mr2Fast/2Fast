@@ -23,11 +23,23 @@ void go(Menu& menu, int row)
 void test_tree()
 {
     Menu menu;
-    CHECK(menu.page().kind == PageKind::home && menu.rows() == 10);
+    CHECK(menu.page().kind == PageKind::home && menu.rows() == 11);
     CHECK(menu.handle(Action::back).kind == Command::Kind::close);
     menu.handle(Action::up);
-    CHECK(menu.row() == 9 && menu.handle(Action::select).kind == Command::Kind::close);
+    CHECK(menu.row() == 10 && menu.handle(Action::select).kind == Command::Kind::close);
     menu.home();
+    go(menu, 6);
+    CHECK(menu.page().kind == PageKind::esp && menu.rows() == 6 && menu.selected().label == "Esp");
+    menu.handle(Action::select);
+    CHECK(menu.preferences.esp.enabled);
+    menu.handle(Action::back);
+    go(menu, 5);
+    CHECK(menu.page().kind == PageKind::aim && menu.rows() == 11);
+    go(menu, 8);
+    CHECK(menu.preferences.aim.priority == 1);
+    menu.handle(Action::left);
+    CHECK(menu.preferences.aim.priority == 0);
+    menu.handle(Action::back);
     go(menu, 1);
     CHECK(menu.page().kind == PageKind::vehicle && menu.selected().label == "Spawn vehicle");
     go(menu, 0);
@@ -155,7 +167,7 @@ void test_options_and_settings()
     menu.preferences.toggles = bit(Toggle::god_mode);
     menu.preferences.scale = 120;
     menu.home();
-    go(menu, 7);
+    go(menu, 8);
     CHECK(menu.rows() == 6 && menu.preferences.photos && menu.preferences.updates);
     go(menu, 3);
     CHECK(!menu.preferences.photos && !menu.selected().on && menu.selected().setting == Setting::photos);
@@ -168,7 +180,7 @@ void test_options_and_settings()
     CHECK(menu.preferences.favorites.count == 1 && menu.preferences.recent.count == 1);
     CHECK(menu.preferences.toggles == bit(Toggle::god_mode));
     menu.home();
-    go(menu, 7);
+    go(menu, 8);
     menu.handle(Action::select);
     CHECK(menu.preferences.scale == 105);
     menu.preferences.scale = 125;
@@ -195,7 +207,7 @@ void test_update()
     Menu menu;
     menu.opened();
     CHECK(menu.page().kind == PageKind::home);
-    go(menu, 7);
+    go(menu, 8);
     CHECK(menu.rows() == 6);
 
     auto status = sample_update(update::Stage::available);
@@ -210,7 +222,7 @@ void test_update()
     menu.opened();
     CHECK(menu.page().kind == PageKind::home);
 
-    go(menu, 7);
+    go(menu, 8);
     const auto link = menu.selected();
     CHECK(link.kind == RowKind::link && link.target.kind == PageKind::update && link.shown_value() == "0.5.0");
     go(menu, 0);
@@ -260,7 +272,7 @@ void test_update()
     CHECK(installing.rows() == 1 && installing.row() == 0 && installing.result == ToolResult::update_installed);
     CHECK(installing.selected().update == UpdateChoice::later);
     CHECK(installing.handle(Action::select).kind == Command::Kind::none && installing.page().kind == PageKind::home);
-    go(installing, 7);
+    go(installing, 8);
     CHECK(installing.selected().shown_value() == "Restart");
 }
 
@@ -286,7 +298,7 @@ void test_tools()
     command = menu.handle(Action::select);
     CHECK(command.tool == Tool::location && command.choice == 17);
     menu.home();
-    go(menu, 8);
+    go(menu, 9);
     CHECK(menu.rows() == 7 && menu.selected().kind == RowKind::binding);
 }
 

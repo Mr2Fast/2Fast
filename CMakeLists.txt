@@ -78,6 +78,7 @@ add_library(fast_menu STATIC
     src/menu/overlay.cpp
     src/menu/pages/aim.cpp
     src/menu/pages/controls.cpp
+    src/menu/pages/esp.cpp
     src/menu/pages/home.cpp
     src/menu/pages/pages.cpp
     src/menu/pages/player.cpp
@@ -96,6 +97,7 @@ add_library(fast_menu STATIC
     src/menu/render/banner.cpp
     src/menu/render/banner_image.cpp
     src/menu/render/card.cpp
+    src/menu/render/esp.cpp
     src/menu/render/symbols.cpp
     src/menu/render/text/rasterizer.cpp
     src/menu/render/text/typesetter.cpp
@@ -106,6 +108,7 @@ add_library(fast_menu STATIC
 target_link_libraries(fast_menu PUBLIC fast_input fast_catalog fast_preview vise::sdk_cpp PRIVATE gdiplus d2d1 dwrite shlwapi)
 
 add_library(fast_gameplay STATIC
+    src/gameplay/aim/aimbot.cpp
     src/gameplay/dump/dump.cpp
     src/gameplay/law/heat.cpp
     src/gameplay/online/players.cpp

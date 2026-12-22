@@ -14,7 +14,7 @@
 
 2Fast checks the game build when it loads. On any other build it stays inactive and writes `2Fast: expected GTA VI build 1.0.2.1` to `vise.log`.
 
-F3 opens the menu, so make sure nothing else in your setup uses F3.
+Insert opens the menu, so make sure nothing else in your setup uses Insert.
 
 ## Install
 
@@ -22,9 +22,9 @@ F3 opens the menu, so make sure nothing else in your setup uses F3.
 2. Close the game.
 3. Extract the zip and copy `2Fast.asi` into the `plugins` folder that VISE loads plugins from. That is the folder that already holds other `.asi` plugins such as `vise-menu.asi`.
 4. Start the game and load story mode.
-5. Press **F3**. The menu opens in the top-left corner.
+5. Press **Insert**. The menu opens in the top-left corner.
 
-`vise.log` should contain a line like `2Fast: ready, v0.4.1, ABI 1.10, GTA VI 1.0.2.1, closed (F3)`.
+`vise.log` should contain a line like `2Fast: ready, v0.4.1, ABI 1.10, GTA VI 1.0.2.1, closed (Insert)`.
 
 ### Check the download
 
@@ -50,7 +50,7 @@ The hash must match the one in the release.
 
 ## Update
 
-Versions after 0.4.3 update themselves. Once per session it asks GitHub for the latest release, and the next time you press F3 it offers the update. Choose Update now and restart the game when it says it is installed. See [usage](https://github.com/Mr2Fast/2Fast/blob/main/documentation/usage.md#updates).
+Versions after 0.4.3 update themselves. Once per session it asks GitHub for the latest release, and the next time you press Insert it offers the update. Choose Update now and restart the game when it says it is installed. See [usage](https://github.com/Mr2Fast/2Fast/blob/main/documentation/usage.md#updates).
 
 To update by hand, close the game and replace `plugins/2Fast.asi` with the new file. Keep `2Fast.ini`: newer versions read settings files from older versions.
 

@@ -6,12 +6,15 @@ All notable changes to 2Fast are listed here. The format follows [Keep a Changel
 
 ### Added
 
-- Aimbot with options for enable, aim bone, strength, smoothing, range and field of view.
+- Aimbot with options for enable, aim bone, smoothing, range, target filter, only-while-aiming, prediction and auto-fire.
+- Advanced aimbot lock selection: lock priority (Nearest, Crosshair, Weakest), an aim cone that gates candidates around the camera, and a line-of-sight check that fails open. The aimbot now runs from the plugin tick and also considers online players from the FasterMP roster.
+- Esp page: online player markers with index tags, distance and health rails, plus Nova, Classic and Ghost visual styles. Nova is the house style: blush diamonds with slanted ticks.
 - Online page that lists players on FasterMP-style servers, plus a server page.
 - Server dump tool that copies server resources into a `2Fast-server-dump` folder.
 
 ### Changed
 
+- The menu opens with Insert instead of F3.
 - Rebranded from Veyron to 2Fast: new name, wordmark, logo, `2Fast.ini` settings file and `plugins/2Fast` folder. The updater now checks the Mr2Fast/2Fast repository.
 - Menu text now uses Chakra Petch for titles and prompts and Inter for rows.
 

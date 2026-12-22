@@ -63,9 +63,9 @@ Caption breadcrumb(const Menu& menu) noexcept
 
 void binding(const Drawing& d, int row, Prompts device, float y, Color color) noexcept
 {
-    constexpr std::string_view keyboard[] = {"F3", "Up / Down", "Left / Right", "Enter", "Backspace",
-                                             "F3 / Backspace", "F"};
-    constexpr std::string_view gamepad[] = {"F3", "D-pad", "D-pad Left / Right"};
+    constexpr std::string_view keyboard[] = {"Insert", "Up / Down", "Left / Right", "Enter", "Backspace",
+                                             "Insert / Backspace", "F"};
+    constexpr std::string_view gamepad[] = {"Insert", "D-pad", "D-pad Left / Right"};
     if (device != Prompts::keyboard && row >= 3)
         face_button(d, device, row == 3 ? Button::select : row == 6 ? Button::pin : Button::back, 340, y);
     else

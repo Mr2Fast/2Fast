@@ -237,6 +237,26 @@ Preferences load_preferences() noexcept
                 parse_span(entry.substr(11), result.aim.smooth, 0, 100);
             } else if (entry.starts_with("aim_range=")) {
                 parse_span(entry.substr(10), result.aim.range, 5, 200);
+            } else if (entry.starts_with("aim_priority=")) {
+                parse_small(entry.substr(13), result.aim.priority,
+                            static_cast<std::uint8_t>(aim::priority_count - 1));
+            } else if (entry.starts_with("aim_fov=")) {
+                parse_span(entry.substr(8), result.aim.fov, 10, 90);
+            } else if (entry.starts_with("aim_los=")) {
+                parse_switch(entry.substr(8), result.aim.los);
+            } else if (entry.starts_with("esp_on=")) {
+                parse_switch(entry.substr(7), result.esp.enabled);
+            } else if (entry.starts_with("esp_players=")) {
+                parse_switch(entry.substr(12), result.esp.players);
+            } else if (entry.starts_with("esp_tags=")) {
+                parse_switch(entry.substr(9), result.esp.tags);
+            } else if (entry.starts_with("esp_distance=")) {
+                parse_switch(entry.substr(13), result.esp.distance);
+            } else if (entry.starts_with("esp_health=")) {
+                parse_switch(entry.substr(11), result.esp.health);
+            } else if (entry.starts_with("esp_style=")) {
+                parse_small(entry.substr(10), result.esp.style,
+                            static_cast<std::uint8_t>(esp::style_count - 1));
             } else if (!entry.empty()) {
                 return {};
             }
@@ -278,7 +298,16 @@ bool save_preferences(const Preferences& preferences) noexcept
                                  "\r\naim_bone=" + std::to_string(preferences.aim.bone) +
                                  "\r\naim_filter=" + std::to_string(preferences.aim.filter) +
                                  "\r\naim_smooth=" + std::to_string(preferences.aim.smooth) +
-                                 "\r\naim_range=" + std::to_string(preferences.aim.range) + "\r\n";
+                                 "\r\naim_range=" + std::to_string(preferences.aim.range) +
+                                 "\r\naim_priority=" + std::to_string(preferences.aim.priority) +
+                                 "\r\naim_fov=" + std::to_string(preferences.aim.fov) +
+                                 "\r\naim_los=" + (preferences.aim.los ? "1" : "0") +
+                                 "\r\nesp_on=" + (preferences.esp.enabled ? "1" : "0") +
+                                 "\r\nesp_players=" + (preferences.esp.players ? "1" : "0") +
+                                 "\r\nesp_tags=" + (preferences.esp.tags ? "1" : "0") +
+                                 "\r\nesp_distance=" + (preferences.esp.distance ? "1" : "0") +
+                                 "\r\nesp_health=" + (preferences.esp.health ? "1" : "0") +
+                                 "\r\nesp_style=" + std::to_string(preferences.esp.style) + "\r\n";
         const auto length = static_cast<DWORD>(text.size());
         HANDLE file = CreateFileW(temp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
         if (file == INVALID_HANDLE_VALUE)

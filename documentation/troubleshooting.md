@@ -6,7 +6,7 @@ Most problems show up in `vise.log`. Every 2Fast message starts with `2Fast:`.
 
 | Message | Meaning | What to do |
 | --- | --- | --- |
-| `ready, v…, ABI 1.10, GTA VI 1.0.2.1, closed (F3)` | 2Fast loaded and is waiting for F3. | Nothing. |
+| `ready, v…, ABI 1.10, GTA VI 1.0.2.1, closed (Insert)` | 2Fast loaded and is waiting for Insert. | Nothing. |
 | `expected GTA VI build 1.0.2.1` | The game build is not supported. | Use GTA VI 1.0.2.1. |
 | `incompatible host, requires VISE ABI 1.10` | The VISE version does not match. | Use VISE 0.9.5. |
 | `live mode requires overlay_draw, keyboard, menu state and natives` | VISE started without a feature 2Fast needs. | Enable the VISE overlay and use a full VISE 0.9.5 install. |
@@ -16,7 +16,7 @@ Most problems show up in `vise.log`. Every 2Fast message starts with `2Fast:`.
 | `vehicle photos from …` | Car photos are read from that file. | Nothing. |
 | `vehicle photos are off, ttdb_ui.ttpf was not found next to the game` | 2Fast could not find the game's picture store. | Set the `VISE_GAME_DIR` environment variable to the game folder and restart. |
 | `vehicle photos are off, could not read …` | The picture store was found but could not be opened. | Verify the game files, then report it with the message. |
-| `update … is available` | A newer release was found. | Press F3 to see the update page. |
+| `update … is available` | A newer release was found. | Press Insert to see the update page. |
 | `no update available (…)` or `up to date (…)` | The update check found nothing to install. | Nothing. |
 | `… needs another VISE or game build, not offered` | The latest release is for a different setup. | Update VISE or the game first, or wait for a matching release. |
 | `update check failed, …` | GitHub could not be reached or answered with an error. | Check your connection. The check runs again next session. |
@@ -28,11 +28,11 @@ Most problems show up in `vise.log`. Every 2Fast message starts with `2Fast:`.
 
 ## Common problems
 
-**F3 does nothing.** Check that `2Fast: ready` is in `vise.log`. Click into the game window first, since 2Fast ignores F3 when the game is not focused. Close VISE Menu, because 2Fast stays closed while it is open. Make sure no other plugin or overlay uses F3.
+**Insert does nothing.** Check that `2Fast: ready` is in `vise.log`. Click into the game window first, since 2Fast ignores Insert when the game is not focused. Close VISE Menu, because 2Fast stays closed while it is open. Make sure no other plugin or overlay uses Insert.
 
-**The menu closes by itself.** 2Fast closes when the game loses focus, when VISE Menu opens and when the game stops drawing frames for half a second, for example in a loading screen. Press F3 to open it again.
+**The menu closes by itself.** 2Fast closes when the game loses focus, when VISE Menu opens and when the game stops drawing frames for half a second, for example in a loading screen. Press Insert to open it again.
 
-**The controller does not move the selection.** Use the D-pad, not the sticks. Check `vise.log` for `DualSense HID input active` or `SDL or XInput controller active` after pressing F3. If neither appears, reconnect the controller and open the menu again.
+**The controller does not move the selection.** Use the D-pad, not the sticks. Check `vise.log` for `DualSense HID input active` or `SDL or XInput controller active` after pressing Insert. If neither appears, reconnect the controller and open the menu again.
 
 **A gameplay option says “Free roam only”.** Finish or leave the mission first.
 

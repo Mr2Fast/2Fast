@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gameplay/aim/options.hpp"
+#include "gameplay/esp/options.hpp"
 #include "gameplay/vehicle/garage/garage.hpp"
 #include "gameplay/vehicle/spawn/options.hpp"
 #include "update/version.hpp"
@@ -19,6 +20,7 @@ struct Preferences {
     std::uint8_t toggles = 0;
     std::uint8_t spawn_options = default_spawn_options;
     aim::Options aim{};
+    esp::Options esp{};
     Favorites favorites;
     Recent recent;
 

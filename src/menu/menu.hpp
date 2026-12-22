@@ -67,6 +67,8 @@ private:
     void adjust(const Row& row, int step, bool cycle) noexcept;
     void adjust_aim(aim::Field field, int step, bool cycle) noexcept;
     void toggle_aim(aim::Field field) noexcept;
+    void adjust_esp(esp::Field field, int step, bool cycle) noexcept;
+    void toggle_esp(esp::Field field) noexcept;
     void pin(const Row& entry) noexcept;
     Command choose_update(const Row& row) noexcept;
     void open_update() noexcept;

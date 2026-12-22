@@ -32,6 +32,8 @@ This project is in early development and contributions are highly appreciated
 - **Vehicle**: spawn any of 329 cars by class, search, favorites or recent, with warp in, delete previous, unlocked & ready and tracker removal; repair, wash, Vehicle god mode, Auto flip
 - **Teleport**: to your waypoint, to 18 landmarks, and undo
 - **World**: set the time of day
+- **Aim**: lock-on aimbot with bone choice, aim cone, lock priority, line of sight, prediction and auto-fire
+- **Esp**: online player markers with index tags, distance, health rails and three visual styles
 - **Settings**: UI scale, panel opacity and remembered toggles, saved to `2Fast.ini` with your spawn options, favorites and recent cars
 - Full controller support, with native DualSense and DualSense Edge input over USB or Bluetooth
 - Button prompts that follow the device you are using
@@ -52,7 +54,7 @@ This project is in early development and contributions are highly appreciated
 
 1. Download `2Fast-<version>-windows-x64.zip` from the [latest release](https://github.com/Mr2Fast/2Fast/releases/latest).
 2. Close the game and copy `2Fast.asi` into your VISE `plugins` folder.
-3. Load story mode and press **F3**.
+3. Load story mode and press **Insert**.
 
 See the [installation guide](documentation/installation.md) for checksums, updating and removal.
 
@@ -60,7 +62,7 @@ See the [installation guide](documentation/installation.md) for checksums, updat
 
 | Action | Keyboard | Controller |
 | --- | --- | --- |
-| Open or close | F3 | Use F3 |
+| Open or close | Insert | Use Insert |
 | Move the selection | Up, Down | D-pad |
 | Change a value | Left, Right | D-pad |
 | Select | Enter | Cross, A |

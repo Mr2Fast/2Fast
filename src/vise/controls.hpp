@@ -12,7 +12,7 @@ namespace fast {
 
 enum class Capture : std::uint8_t { menu, car_list, typing };
 
-inline constexpr std::array<int, 7> menu_keys = {VK_F3, VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT, VK_RETURN, VK_BACK};
+inline constexpr std::array<int, 7> menu_keys = {VK_INSERT, VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT, VK_RETURN, VK_BACK};
 inline constexpr int pin_key = 'F';
 
 struct MenuButtons {

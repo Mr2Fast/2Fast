@@ -6,7 +6,7 @@ namespace fast {
 
 enum class PageKind : std::uint8_t {
     home, player, vehicle, spawn, search, favorites, recent, classes, class_cars, spawn_options,
-    teleport, world, online, server, aim, settings, controls, update
+    teleport, world, online, server, aim, esp, settings, controls, update
 };
 
 struct PageId {

@@ -1,12 +1,12 @@
 # Using the menu
 
-2Fast starts closed. Press **F3** in story mode to open it in the top-left corner. The world keeps running while the menu is open, and you can still walk, look around and drive.
+2Fast starts closed. Press **Insert** in story mode to open it in the top-left corner. The world keeps running while the menu is open, and you can still walk, look around and drive.
 
 ## Controls
 
 | Action | Keyboard | Controller |
 | --- | --- | --- |
-| Open or close | F3 | Use F3 |
+| Open or close | Insert | Use Insert |
 | Move the selection | Up, Down | D-pad up, down |
 | Change a value | Left, Right | D-pad left, right |
 | Select | Enter | Bottom face button (Cross, A) |
@@ -17,7 +17,7 @@ On Nintendo-style controllers Select is B, Back is A and Pin is Y, matching the 
 
 While the menu is open, 2Fast reserves the keys and buttons above so they do not also open the phone, jump, crouch or change the radio. F and the left face button are only reserved on car lists, so on other pages F still gets you into a car. Movement, camera, steering, throttle and brakes keep working.
 
-The menu closes when you press F3, press Back on Home, pick Close menu, switch away from the game window or open VISE Menu.
+The menu closes when you press Insert, press Back on Home, pick Close menu, switch away from the game window or open VISE Menu.
 
 ### Controllers
 
@@ -25,7 +25,7 @@ The menu closes when you press F3, press Back on Home, pick Close menu, switch a
 
 ## Pages
 
-Home lists Player, Vehicle, Teleport and World. Scroll down for Settings, Controls and Close menu. Back returns to the page you came from with the same row selected. Deeper pages show the path above the title, for example VEHICLE › SPAWN › BROWSE BY CLASS.
+Home lists Player, Vehicle, Teleport, World, Online, Aim and Esp. Scroll down for Server files, Settings, Controls and Close menu. Back returns to the page you came from with the same row selected. Deeper pages show the path above the title, for example VEHICLE › SPAWN › BROWSE BY CLASS.
 
 Gameplay options only work in free roam. During a mission they show “Free roam only”.
 
@@ -77,7 +77,7 @@ When a car is selected, a card next to the menu shows the game's photo of it wit
 | Location | Use Left and Right to pick one of 18 places, then Select to go there. |
 | Undo teleport | Returns you to where you were before the last teleport, facing the same way. Use it again to go back. |
 
-2Fast loads the destination and looks for the ground or water surface before it moves you. If you are in a vehicle, the vehicle comes with you. If no ground is found in time you stay where you are and see “No ground found there”. Landmarks fall back to a preset height instead. Press Back or F3 while “Teleporting” shows to cancel.
+2Fast loads the destination and looks for the ground or water surface before it moves you. If you are in a vehicle, the vehicle comes with you. If no ground is found in time you stay where you are and see “No ground found there”. Landmarks fall back to a preset height instead. Press Back or Insert while “Teleporting” shows to cancel.
 
 The 18 locations are Vice City Coast, Eastern Metro, Urban Overpass, Vice City North, Vice City South, East Bay, Downtown Tower, West Central, Vice Keys, Vice Keys North, Keys Waterfront, South Coast, Southern Beach, Grassrivers, Ambrosia, NW Highlands, Port Gellhorn and Mount Kalaga.
 
@@ -86,6 +86,35 @@ The 18 locations are Vice City Coast, Eastern Metro, Urban Overpass, Vice City N
 | Option | What it does |
 | --- | --- |
 | Time of day | Use Left and Right to pick an hour, then Select to set it. Time keeps running afterwards. |
+
+### Aim
+
+| Option | What it does |
+| --- | --- |
+| Aimbot | Toggle. Every tick it picks a candidate, gates it and steers the camera onto it. |
+| Aim bone | Head, Chest or Pelvis. Where the aimbot points. |
+| Aim range | 5 to 200 metres in steps of 5. How far it will lock on. |
+| Smoothness | 0 snaps instantly, 100 is very smooth. |
+| Target filter | Everyone, Enemies or Players only. Who it is allowed to lock onto. |
+| Only while aiming | Only steer the camera while you are aiming. |
+| Prediction | Lead moving targets by their velocity. |
+| Auto-fire | Fire at the locked target. |
+| Lock priority | Nearest, Crosshair or Weakest. Which candidate wins the lock. |
+| Aim cone | 10° to 90° in steps of 5. Only lock targets inside this cone around the camera. |
+| Line of sight | Only lock targets you can actually see. If the probe cannot run, the aimbot fails open. |
+
+The aimbot considers the closest ped and every online player in range, using the same roster the Online page shows. It runs whether the menu is open or closed.
+
+### Esp
+
+| Option | What it does |
+| --- | --- |
+| Esp | Toggle. Draws online players over the game, with the menu closed or open. |
+| Player markers | Show markers for online players. |
+| Index tags | Show P# tags above each marker. FasterMP has no name natives, so players are tagged by slot. |
+| Distance | Show metres under each marker. |
+| Health rail | Show a health rail beside each marker. |
+| Style | Nova, Classic or Ghost. Nova is the house style: blush diamonds with slanted ticks and a health rail. Classic draws plain boxes with a ground line. Ghost draws faint dots only. |
 
 ### Settings
 
@@ -102,7 +131,7 @@ While an update is waiting, Update 2Fast appears at the top of Settings and open
 
 ### Updates
 
-With Check for updates on, 2Fast asks GitHub for its latest release a few seconds after the game starts. If there is a newer version made for your VISE and game build, the next time you press F3 the Update available page opens on top of Home.
+With Check for updates on, 2Fast asks GitHub for its latest release a few seconds after the game starts. If there is a newer version made for your VISE and game build, the next time you press Insert the Update available page opens on top of Home.
 
 | Option | What it does |
 | --- | --- |

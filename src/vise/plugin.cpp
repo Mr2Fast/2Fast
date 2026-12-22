@@ -1,4 +1,5 @@
 #include "controls.hpp"
+#include "gameplay/aim/aimbot.hpp"
 #include "gameplay/toggles.hpp"
 #include "gameplay/tools.hpp"
 #include "gameplay/online/players.hpp"
@@ -6,6 +7,7 @@
 #include "input/dualsense.hpp"
 #include "input/gamepad.hpp"
 #include "menu/overlay.hpp"
+#include "menu/render/esp.hpp"
 #include "platform/platform.hpp"
 #include "preview/store/store.hpp"
 #include "update/install.hpp"
@@ -40,6 +42,7 @@ struct Session {
     fast::Menu menu;
     fast::Gameplay gameplay;
     fast::Toggles toggles;
+    fast::Aimbot aimbot;
     fast::Spawner spawner;
     fast::Navigation navigation;
     fast::MenuButtons buttons;
@@ -124,7 +127,7 @@ void VISE_CALL on_key(void*, std::uint32_t key, std::int32_t down, std::uint32_t
         return;
 
     const bool repeat = (modifiers & VISE_KEY_MOD_REPEAT) != 0;
-    if (key == VK_F3 && !repeat) {
+    if (key == VK_INSERT && !repeat) {
         Panel expected = Panel::closed;
         if (!fast::focused() || !panel.compare_exchange_strong(expected, Panel::requested))
             panel = Panel::closed;
@@ -167,6 +170,8 @@ void VISE_CALL on_hud(void*, const vise_draw_api_v1* draw)
     const auto previous = last_frame.exchange(now);
     if (state == Panel::closed) {
         overlay.hide(*draw);
+        if (!session.offline)
+            fast::ui::esp_overlay(*draw, session.host, session.menu.preferences.esp, session.menu.online);
         return;
     }
     if (!fast::focused() || (previous && now - previous > frame_timeout_ms) ||
@@ -175,8 +180,10 @@ void VISE_CALL on_hud(void*, const vise_draw_api_v1* draw)
         overlay.hide(*draw);
         return;
     }
-    if (state == Panel::visible && panel == Panel::visible)
+    if (state == Panel::visible && panel == Panel::visible) {
+        fast::ui::esp_overlay(*draw, session.host, session.menu.preferences.esp, session.menu.online);
         overlay.draw(*draw, display.load(), now);
+    }
 }
 
 bool navigate(bool opening)
@@ -317,6 +324,7 @@ void VISE_CALL on_tick(void*, double)
         if (panel == Panel::visible)
             display = session.menu;
     }
+    session.aimbot.update(session.host, session.menu.preferences.aim, session.menu.online, online_now);
     if (panel != Panel::closed)
         update_panel();
     if (panel == Panel::closed && session.polling) {
@@ -471,7 +479,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* api, vise_plugin_info_v1* info)
     }
     host.log(VISE_LOG_INFO, session.offline
         ? "2Fast: offline host, ABI " FAST_VISE_ABI ", tick only"
-        : "2Fast: ready, v" FAST_VERSION ", ABI " FAST_VISE_ABI ", GTA VI " FAST_GAME_BUILD ", closed (F3)");
+        : "2Fast: ready, v" FAST_VERSION ", ABI " FAST_VISE_ABI ", GTA VI " FAST_GAME_BUILD ", closed (Insert)");
     return VISE_OK;
 }
 
