@@ -99,6 +99,18 @@ Join the [2Fast community on Fluxer](https://fluxer.gg/JafHQNAH) for help, feedb
 
 Bug reports, ideas and pull requests are welcome. Read the [contributing guide](CONTRIBUTING.md) first. 2Fast targets story mode and FasterMP-style online sessions, so online features are welcome.
 
+## Credits
+
+Straight up, 2Fast stands on other people's shoulders:
+
+- [itzdaimy/Veyron](https://github.com/itzdaimy/Veyron) — the menu 2Fast started from. Same bones, new paint: rebranded, reworded and rebuilt, but the structure and ideas are Veyron's.
+- [VISE](https://github.com/letilav0/VISE) and its vise-menu — the plugin host 2Fast loads into, plus the teleport landmark coordinates, the vehicle catalog and the photo table, all MIT.
+- [ViceHook](https://github.com/0x000NULL/vicehook) — the script hook bridge 2Fast talks through, and the story/mission list data behind it (MIT).
+- [Kerosene](https://github.com/ACDevkit/Kerosene)'s TTPF reader, including its port of [bcpack-rs](https://github.com/Ahmet-Dedeler/bcpack-rs) by Ahmet Dedeler — reads the game's vehicle textures. The photo research also credits afkarxyz.
+- Pricedown by Typodermic Fonts — the lettering behind the wordmark, free for personal and commercial use.
+
+Full license texts live in [third-party notices](THIRD_PARTY_NOTICES.md).
+
 ## License
 
 2Fast is released under the [MIT License](LICENSE). It uses the VISE SDK and the landmark coordinates, vehicle catalog and photo table from VISE Menu, all under the MIT License. Vehicle photos are read from your own game files by Kerosene's TTPF reader, which includes a port of [bcpack-rs](https://github.com/Ahmet-Dedeler/bcpack-rs) by Ahmet Dedeler. See [third-party notices](THIRD_PARTY_NOTICES.md).
