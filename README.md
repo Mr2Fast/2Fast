@@ -9,7 +9,6 @@
 </p>
 
 <p align="center">
-  <a href="https://fluxer.gg/JafHQNAH"><img src="https://img.shields.io/badge/Fluxer-join%20the%20community-ff76aa" alt="Join the 2Fast community on Fluxer"></a>
   <a href="https://github.com/Mr2Fast/2Fast/actions/workflows/ci.yml"><img src="https://github.com/Mr2Fast/2Fast/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
   <a href="https://github.com/Mr2Fast/2Fast/releases/latest"><img src="https://img.shields.io/github/v/release/Mr2Fast/2Fast?sort=semver&label=release" alt="Latest release"></a>
   <a href="https://github.com/Mr2Fast/2Fast/releases"><img src="https://img.shields.io/github/downloads/Mr2Fast/2Fast/total" alt="Downloads"></a>
@@ -93,7 +92,7 @@ You need Visual Studio 2022 or newer with the C++ desktop workload and CMake 3.2
 
 ## Community
 
-Join the [2Fast community on Fluxer](https://fluxer.gg/JafHQNAH) for help, feedback and updates.
+No community server yet. Open an issue on the repository for help, feedback and updates.
 
 ## Contributing
 
