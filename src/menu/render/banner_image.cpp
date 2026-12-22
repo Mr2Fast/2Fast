@@ -1,6 +1,7 @@
 #include "banner.hpp"
 #include "drawing.hpp"
 #include "images.hpp"
+#include "text/rasterizer.hpp"
 
 #include <windows.h>
 #include <objidl.h>
@@ -8,6 +9,7 @@
 #include <shlwapi.h>
 
 #include <algorithm>
+#include <cmath>
 
 namespace fast::ui {
 
@@ -96,6 +98,38 @@ static bool render_builtin(int w, int h, std::uint8_t* pixels)
     return rendered;
 }
 
+static void stamp_wordmark(std::vector<std::uint8_t>& pixels, unsigned w, unsigned h) noexcept
+{
+    auto rasterizer = Rasterizer::create();
+    if (!rasterizer)
+        return;
+    Glyphs glyphs;
+    const float scale = static_cast<float>(w) / width;
+    if (!rasterizer->render("2FAST", Face::wordmark, static_cast<int>(54.f * scale), glyphs))
+        return;
+    const int left = static_cast<int>(std::lround(21.f * scale - glyphs.left));
+    const int top = static_cast<int>(std::lround(header_height / 2.f * scale - glyphs.middle));
+    for (std::uint32_t y = 0; y < glyphs.height; ++y) {
+        const int dy = top + static_cast<int>(y);
+        if (dy < 0 || dy >= static_cast<int>(h))
+            continue;
+        auto* row = pixels.data() + static_cast<std::size_t>(dy) * w * 4;
+        const auto* src = glyphs.pixels.data() + static_cast<std::size_t>(y) * glyphs.width * 4;
+        for (std::uint32_t x = 0; x < glyphs.width; ++x) {
+            const int dx = left + static_cast<int>(x);
+            if (dx < 0 || dx >= static_cast<int>(w))
+                continue;
+            const std::uint8_t a = src[x * 4 + 3];
+            if (!a)
+                continue;
+            auto* dst = row + dx * 4;
+            const float k = static_cast<float>(a) / 255.f;
+            for (int c = 0; c < 3; ++c)
+                dst[c] = static_cast<std::uint8_t>(dst[c] * (1 - k) + 255 * k);
+        }
+    }
+}
+
 static bool render_plain(int w, int h, std::uint8_t* pixels)
 {
     using namespace Gdiplus;
@@ -124,6 +158,7 @@ Banner::Banner(const std::filesystem::path& path) noexcept
         if (file || builtin || plain) {
             for (size_t i = 0; i < bgra.size(); i += 4)
                 std::swap(bgra[i], bgra[i + 2]);
+            stamp_wordmark(bgra, pixel_width, pixel_height);
             pixels.swap(bgra);
         }
     } catch (...) {

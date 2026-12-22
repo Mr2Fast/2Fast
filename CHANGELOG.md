@@ -17,6 +17,7 @@ All notable changes to 2Fast are listed here. The format follows [Keep a Changel
 
 - Documentation and the menu no longer claim story-mode only; 2Fast targets story mode and FasterMP-style online sessions.
 - The menu header wordmark now renders in Pricedown, the GTA-logo lettering, instead of hand-drawn block glyphs. The font is embedded and licensed under the Typodermic free-use terms.
+- The wordmark is baked into the banner image at startup with the embedded DWrite rasterizer, so Pricedown renders even when the host lacks clip-rect support and the live typesetter is unavailable.
 - The menu opens with Insert instead of F3.
 - Rebranded to 2Fast: new name, wordmark, logo, `2Fast.ini` settings file and `plugins/2Fast` folder. The updater now checks the Mr2Fast/2Fast repository.
 - Menu text now uses Chakra Petch for titles and prompts and Inter for rows.

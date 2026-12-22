@@ -40,9 +40,10 @@ bool Banner::draw_image(const Drawing& d) noexcept
 void Banner::draw(const Drawing& d) noexcept
 {
     constexpr Color night{0.105f, 0.094f, 0.17f};
-    if (!draw_image(d))
+    if (!draw_image(d)) {
         d.gradient(0, 0, width, header_height, night, {0.26f, 0.16f, 0.28f});
-    wordmark(d);
+        wordmark(d);
+    }
 }
 
 }
