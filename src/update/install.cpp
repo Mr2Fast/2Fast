@@ -6,7 +6,7 @@
 #include <fstream>
 #include <vector>
 
-namespace veyron::update {
+namespace fast::update {
 
 namespace {
 
@@ -117,18 +117,18 @@ Applied apply(const std::filesystem::path& download, const Digest& expected, con
     try {
         std::filesystem::create_directories(backups, error);
         auto backup = backups;
-        backup /= L"Veyron-" + std::wstring(old_version.begin(), old_version.end()) + L".asi";
+        backup /= L"2Fast-" + std::wstring(old_version.begin(), old_version.end()) + L".asi";
 
         std::filesystem::remove(backup, error);
         if (!move(plugin, backup, MOVEFILE_REPLACE_EXISTING)) {
             std::filesystem::remove(download, error);
-            problem = "could not move the current Veyron.asi aside";
+            problem = "could not move the current 2Fast.asi aside";
             return Applied::failed;
         }
         if (!move(download, plugin)) {
             move(backup, plugin);
             std::filesystem::remove(download, error);
-            problem = "could not put the new Veyron.asi in place";
+            problem = "could not put the new 2Fast.asi in place";
             return Applied::failed;
         }
 

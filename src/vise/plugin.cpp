@@ -1,6 +1,7 @@
 #include "controls.hpp"
 #include "gameplay/toggles.hpp"
 #include "gameplay/tools.hpp"
+#include "gameplay/online/players.hpp"
 #include "gameplay/vehicle/spawn/spawner.hpp"
 #include "input/dualsense.hpp"
 #include "input/gamepad.hpp"
@@ -19,15 +20,15 @@
 #include <mutex>
 #include <string_view>
 
-static_assert(VISE_ABI_MAJOR == VEYRON_VISE_ABI_MAJOR && VISE_ABI_MINOR == VEYRON_VISE_ABI_MINOR);
-static_assert(std::string_view(VEYRON_GAME_BUILD) == std::string_view(vise::natives::kBuild));
+static_assert(VISE_ABI_MAJOR == FAST_VISE_ABI_MAJOR && VISE_ABI_MINOR == FAST_VISE_ABI_MINOR);
+static_assert(std::string_view(FAST_GAME_BUILD) == std::string_view(vise::natives::kBuild));
 
 namespace {
 
-using veyron::Action;
-using veyron::Command;
-using veyron::Prompts;
-using veyron::ToolResult;
+using fast::Action;
+using fast::Command;
+using fast::Prompts;
+using fast::ToolResult;
 
 enum class Panel { closed, requested, visible };
 
@@ -36,17 +37,19 @@ struct Session {
     vise_handle_t tick{}, hud{}, key{};
     bool offline = false;
     bool first_tick = true;
-    veyron::Menu menu;
-    veyron::Gameplay gameplay;
-    veyron::Toggles toggles;
-    veyron::Spawner spawner;
-    veyron::Navigation navigation;
-    veyron::MenuButtons buttons;
+    fast::Menu menu;
+    fast::Gameplay gameplay;
+    fast::Toggles toggles;
+    fast::Spawner spawner;
+    fast::Navigation navigation;
+    fast::MenuButtons buttons;
     bool warned_controls = false;
     std::uint64_t pad_id = 0;
     bool polling = false;
     std::uint64_t save_at = 0;
-    std::unique_ptr<veyron::update::Updater> updater;
+    std::uint64_t online_at = 0;
+    bool network_safe = false;
+    std::unique_ptr<fast::update::Updater> updater;
 };
 
 class TypedLetters {
@@ -89,8 +92,8 @@ Session session;
 TypedLetters typed;
 std::atomic<bool> typing{false};
 std::atomic<Panel> panel{Panel::closed};
-std::atomic<veyron::Menu> display{};
-veyron::Overlay overlay;
+std::atomic<fast::Menu> display{};
+fast::Overlay overlay;
 std::atomic<Action> keyboard{Action::none};
 std::atomic<std::uint64_t> last_frame{0};
 std::atomic<std::uint64_t> last_tick{0};
@@ -123,7 +126,7 @@ void VISE_CALL on_key(void*, std::uint32_t key, std::int32_t down, std::uint32_t
     const bool repeat = (modifiers & VISE_KEY_MOD_REPEAT) != 0;
     if (key == VK_F3 && !repeat) {
         Panel expected = Panel::closed;
-        if (!veyron::focused() || !panel.compare_exchange_strong(expected, Panel::requested))
+        if (!fast::focused() || !panel.compare_exchange_strong(expected, Panel::requested))
             panel = Panel::closed;
         return;
     }
@@ -131,7 +134,7 @@ void VISE_CALL on_key(void*, std::uint32_t key, std::int32_t down, std::uint32_t
         return;
     if (typing) {
         if (key == VK_BACK) {
-            typed.push(repeat ? veyron::erase_only : '\b');
+            typed.push(repeat ? fast::erase_only : '\b');
             return;
         }
         if (const char letter = letter_for(key, modifiers)) {
@@ -146,13 +149,13 @@ void VISE_CALL on_key(void*, std::uint32_t key, std::int32_t down, std::uint32_t
     case VK_RIGHT: keyboard = Action::right; break;
     case VK_RETURN: if (!repeat) keyboard = Action::select; break;
     case VK_BACK: if (!repeat) keyboard = Action::back; break;
-    case veyron::pin_key: if (!repeat) keyboard = Action::pin; break;
+    case fast::pin_key: if (!repeat) keyboard = Action::pin; break;
     }
 }
 
 void VISE_CALL on_hud(void*, const vise_draw_api_v1* draw)
 {
-    if (!veyron::drawable(draw)) {
+    if (!fast::drawable(draw)) {
         last_frame = 0;
         panel = Panel::closed;
         return;
@@ -160,13 +163,13 @@ void VISE_CALL on_hud(void*, const vise_draw_api_v1* draw)
 
     const auto state = panel.load();
     const auto tick_time = last_tick.load();
-    const auto now = veyron::now_ms();
+    const auto now = fast::now_ms();
     const auto previous = last_frame.exchange(now);
     if (state == Panel::closed) {
         overlay.hide(*draw);
         return;
     }
-    if (!veyron::focused() || (previous && now - previous > frame_timeout_ms) ||
+    if (!fast::focused() || (previous && now - previous > frame_timeout_ms) ||
         (state == Panel::visible && now - tick_time > frame_timeout_ms)) {
         panel = Panel::closed;
         overlay.hide(*draw);
@@ -179,7 +182,7 @@ void VISE_CALL on_hud(void*, const vise_draw_api_v1* draw)
 bool navigate(bool opening)
 {
     session.polling = true;
-    const auto pad = veyron::read_gamepad();
+    const auto pad = fast::read_gamepad();
     auto& menu = session.menu;
     if (opening) {
         session.navigation = {};
@@ -190,15 +193,15 @@ bool navigate(bool opening)
     if (opening || pad.id != session.pad_id) {
         menu.prompts = pad.id ? pad.prompts : Prompts::keyboard;
         session.pad_id = pad.id;
-        if (pad.id == veyron::dualsense_id)
-            session.host.log(VISE_LOG_INFO, "Veyron: DualSense HID input active");
+        if (pad.id == fast::dualsense_id)
+            session.host.log(VISE_LOG_INFO, "2Fast: DualSense HID input active");
         else if (pad.id)
-            session.host.log(VISE_LOG_INFO, "Veyron: SDL or XInput controller active");
+            session.host.log(VISE_LOG_INFO, "2Fast: SDL or XInput controller active");
         else if (!opening)
-            session.host.log(VISE_LOG_INFO, "Veyron: controller disconnected");
+            session.host.log(VISE_LOG_INFO, "2Fast: controller disconnected");
     }
 
-    const auto controller = session.navigation.poll(pad, veyron::now_ms());
+    const auto controller = session.navigation.poll(pad, fast::now_ms());
     const auto key = keyboard.exchange(Action::none);
     if (key != Action::none)
         menu.prompts = Prompts::keyboard;
@@ -208,7 +211,7 @@ bool navigate(bool opening)
     typed.drain([&](char letter) { menu.type(letter); });
     const auto previous = menu.preferences;
     const auto action = key != Action::none ? key : controller;
-    const auto now = veyron::now_ms();
+    const auto now = fast::now_ms();
     const bool pending = session.gameplay.pending();
     if (action == Action::back || panel != Panel::visible)
         session.gameplay.cancel(session.host);
@@ -223,8 +226,11 @@ bool navigate(bool opening)
         keep_open = false;
         break;
     case Command::Kind::tool:
-        if (!pending)
+        if (!pending) {
             menu.result = session.gameplay.run(session.host, command.tool, command.choice, now);
+            if (command.tool == fast::Tool::dump_server)
+                menu.dump = session.gameplay.dump_result();
+        }
         break;
     case Command::Kind::spawn:
         menu.spawned = command.vehicle;
@@ -256,7 +262,7 @@ void update_panel()
 {
     const auto frame = last_frame.load();
     std::int32_t menu_open = 0;
-    if (!frame || veyron::now_ms() - frame > frame_timeout_ms || !veyron::focused() ||
+    if (!frame || fast::now_ms() - frame > frame_timeout_ms || !fast::focused() ||
         session.host.is_menu_open(&menu_open) != VISE_OK || menu_open) {
         panel = Panel::closed;
         return;
@@ -265,20 +271,20 @@ void update_panel()
     const auto& menu = session.menu;
     const bool opening = panel == Panel::requested;
     const bool car_list = !opening && menu.car_list();
-    session.buttons.capture(!opening && menu.typing() ? veyron::Capture::typing
-                            : car_list ? veyron::Capture::car_list : veyron::Capture::menu);
-    if (veyron::suppress_menu_actions(session.host, car_list) != VISE_OK && !session.warned_controls) {
+    session.buttons.capture(!opening && menu.typing() ? fast::Capture::typing
+                            : car_list ? fast::Capture::car_list : fast::Capture::menu);
+    if (fast::suppress_menu_actions(session.host, car_list) != VISE_OK && !session.warned_controls) {
         session.warned_controls = true;
-        session.host.log(VISE_LOG_WARN, "Veyron: some menu inputs may also trigger game actions");
+        session.host.log(VISE_LOG_WARN, "2Fast: some menu inputs may also trigger game actions");
     }
     if (!navigate(panel == Panel::requested)) {
         panel = Panel::closed;
         return;
     }
-    last_tick = veyron::now_ms();
+    last_tick = fast::now_ms();
     Panel pending = Panel::requested;
     if (panel.compare_exchange_strong(pending, Panel::visible))
-        session.host.log(VISE_LOG_INFO, "Veyron: menu opened");
+        session.host.log(VISE_LOG_INFO, "2Fast: menu opened");
 }
 
 void save_changes()
@@ -286,9 +292,9 @@ void save_changes()
     if (!session.save_at)
         return;
     session.save_at = 0;
-    session.menu.save_failed = !veyron::save_preferences(session.menu.preferences);
+    session.menu.save_failed = !fast::save_preferences(session.menu.preferences);
     if (session.menu.save_failed)
-        session.host.log(VISE_LOG_WARN, "Veyron: could not save Veyron.ini, keeping changes for this session");
+        session.host.log(VISE_LOG_WARN, "2Fast: could not save 2Fast.ini, keeping changes for this session");
     display = session.menu;
 }
 
@@ -296,25 +302,35 @@ void VISE_CALL on_tick(void*, double)
 {
     if (session.offline) {
         if (session.first_tick) {
-            session.host.log(VISE_LOG_INFO, "Veyron: offline tick received");
+            session.host.log(VISE_LOG_INFO, "2Fast: offline tick received");
             session.first_tick = false;
         }
         return;
+    }
+    const std::uint64_t online_now = fast::now_ms();
+    if (online_now >= session.online_at) {
+        session.online_at = online_now + 1000;
+        const vise::game::NativeInvoker game(session.host);
+        if (!session.network_safe)
+            session.network_safe = fast::online::mark_safe(game);
+        fast::online::poll(game, session.menu.online);
+        if (panel == Panel::visible)
+            display = session.menu;
     }
     if (panel != Panel::closed)
         update_panel();
     if (panel == Panel::closed && session.polling) {
         session.gameplay.cancel(session.host);
-        veyron::release_gamepad();
+        fast::release_gamepad();
         session.polling = false;
         typing = false;
         typed.clear();
     }
-    if (const auto spawn = session.spawner.update(session.host, veyron::now_ms()); spawn != ToolResult::none) {
+    if (const auto spawn = session.spawner.update(session.host, fast::now_ms()); spawn != ToolResult::none) {
         auto& menu = session.menu;
         if (spawn == ToolResult::spawned) {
             menu.preferences.recent.push_front(session.spawner.vehicle());
-            session.save_at = veyron::now_ms() + 350;
+            session.save_at = fast::now_ms() + 350;
         }
         menu.spawned = session.spawner.vehicle();
         menu.result = spawn;
@@ -324,7 +340,7 @@ void VISE_CALL on_tick(void*, double)
         session.menu.progress = static_cast<std::uint8_t>(session.spawner.progress());
         display = session.menu;
     }
-    session.toggles.update(session.host, session.menu.preferences.toggles, veyron::now_ms());
+    session.toggles.update(session.host, session.menu.preferences.toggles, fast::now_ms());
     if (auto* updater = session.updater.get()) {
         if (session.menu.preferences.updates)
             updater->start();
@@ -332,13 +348,13 @@ void VISE_CALL on_tick(void*, double)
             session.menu.set_update(status);
             display = session.menu;
         }
-        veyron::update::Log entry;
+        fast::update::Log entry;
         while (updater->take_log(entry))
             session.host.log(entry.warning ? VISE_LOG_WARN : VISE_LOG_INFO, entry.text);
     }
-    if (veyron::preview::Report report; overlay.photo_report(report))
+    if (fast::preview::Report report; overlay.photo_report(report))
         session.host.log(report.problem ? VISE_LOG_WARN : VISE_LOG_INFO, report.text);
-    if (session.save_at && (panel == Panel::closed || veyron::now_ms() >= session.save_at))
+    if (session.save_at && (panel == Panel::closed || fast::now_ms() >= session.save_at))
         save_changes();
 }
 
@@ -352,7 +368,7 @@ void stop()
     if (vise_handle_valid(session.tick))
         session.host.unregister_tick(session.tick);
     if (session.polling)
-        veyron::release_gamepad();
+        fast::release_gamepad();
     save_changes();
     overlay = {};
     last_frame = 0;
@@ -362,21 +378,21 @@ void stop()
 
 void start_updater(const vise::Host& host, const std::filesystem::path& folder)
 {
-    const auto running = veyron::update::parse_version(VEYRON_VERSION);
-    const auto plugin = veyron::update::running_plugin();
+    const auto running = fast::update::parse_version(FAST_VERSION);
+    const auto plugin = fast::update::running_plugin();
     if (!running || plugin.empty() || folder.empty()) {
-        host.log(VISE_LOG_WARN, "Veyron: update checks are off, the plugin file could not be found");
+        host.log(VISE_LOG_WARN, "2Fast: update checks are off, the plugin file could not be found");
         return;
     }
     try {
-        veyron::update::Environment environment;
-        environment.host = {*running, host.get()->abi_major, host.get()->abi_minor, VEYRON_GAME_BUILD};
+        fast::update::Environment environment;
+        environment.host = {*running, host.get()->abi_major, host.get()->abi_minor, FAST_GAME_BUILD};
         environment.plugin = plugin;
-        environment.folder = folder / L"Veyron";
-        session.updater = std::make_unique<veyron::update::Updater>(
-            std::move(environment), veyron::update::web_network("Veyron/" VEYRON_VERSION));
+        environment.folder = folder / L"2Fast";
+        session.updater = std::make_unique<fast::update::Updater>(
+            std::move(environment), fast::update::web_network("2Fast/" FAST_VERSION));
     } catch (...) {
-        host.log(VISE_LOG_WARN, "Veyron: update checks are off for this session");
+        host.log(VISE_LOG_WARN, "2Fast: update checks are off for this session");
     }
 }
 
@@ -390,13 +406,13 @@ vise_status_t start(vise::Host host)
     if (!session.offline) {
         if (!host.has_overlay_draw() || !host.has_keyboard() || !host.has_natives() ||
             !api->unregister_hud || !api->unregister_key || !api->is_menu_open || !api->invoke_native) {
-            host.log(VISE_LOG_ERROR, "Veyron: live mode requires overlay_draw, keyboard, menu state and natives");
+            host.log(VISE_LOG_ERROR, "2Fast: live mode requires overlay_draw, keyboard, menu state and natives");
             return VISE_ERR_NOT_SUPPORTED;
         }
 
         vise_target_image_info_v1 target{};
-        if (host.target_image(&target) != VISE_OK || vise::view(target.build) != VEYRON_GAME_BUILD) {
-            host.log(VISE_LOG_ERROR, "Veyron: expected GTA VI build " VEYRON_GAME_BUILD);
+        if (host.target_image(&target) != VISE_OK || vise::view(target.build) != FAST_GAME_BUILD) {
+            host.log(VISE_LOG_ERROR, "2Fast: expected GTA VI build " FAST_GAME_BUILD);
             return VISE_ERR_NOT_SUPPORTED;
         }
     }
@@ -404,27 +420,27 @@ vise_status_t start(vise::Host host)
     if (auto result = host.register_tick(on_tick, nullptr, &session.tick); result != VISE_OK)
         return result;
     if (!session.offline) {
-        session.buttons = veyron::menu_buttons();
+        session.buttons = fast::menu_buttons();
         std::filesystem::path banner;
         std::filesystem::path folder;
         try {
-            folder = veyron::settings_path().parent_path();
+            folder = fast::settings_path().parent_path();
             if (!folder.empty())
-                banner = folder / L"Veyron" / L"banner.png";
+                banner = folder / L"2Fast" / L"banner.png";
         } catch (...) {
-            host.log(VISE_LOG_WARN, "Veyron: could not locate banner.png");
+            host.log(VISE_LOG_WARN, "2Fast: could not locate banner.png");
         }
         try {
-            overlay = veyron::Overlay(banner, veyron::preview::game_store(folder));
+            overlay = fast::Overlay(banner, fast::preview::game_store(folder));
         } catch (...) {
-            overlay = veyron::Overlay(banner);
-            host.log(VISE_LOG_WARN, "Veyron: vehicle photos are off for this session");
+            overlay = fast::Overlay(banner);
+            host.log(VISE_LOG_WARN, "2Fast: vehicle photos are off for this session");
         }
         if (auto result = host.register_hud(on_hud, nullptr, &session.hud); result != VISE_OK)
             return result;
         if (auto result = host.register_key(on_key, nullptr, &session.key); result != VISE_OK)
             return result;
-        session.menu.preferences = veyron::load_preferences();
+        session.menu.preferences = fast::load_preferences();
         start_updater(host, folder);
     }
     return VISE_OK;
@@ -437,25 +453,25 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* api, vise_plugin_info_v1* info)
     const vise::Host host(api);
     if (const auto status = host.check(); status != VISE_OK) {
         if (api && api->size >= sizeof(*api) && api->abi_major == VISE_ABI_MAJOR)
-            host.log(VISE_LOG_ERROR, "Veyron: incompatible host, requires VISE ABI " VEYRON_VISE_ABI);
+            host.log(VISE_LOG_ERROR, "2Fast: incompatible host, requires VISE ABI " FAST_VISE_ABI);
         return status;
     }
     if (session.host)
         return VISE_ERR_ALREADY_REGISTERED;
-    if (const auto status = vise::fill_info(info, "Veyron", VEYRON_VERSION, "Daimy"); status != VISE_OK)
+    if (const auto status = vise::fill_info(info, "2Fast Menu", FAST_VERSION, "Mr2Fast"); status != VISE_OK)
         return status;
 
     session.host = host;
     if (const auto status = start(host); status != VISE_OK) {
         char message[128];
-        std::snprintf(message, sizeof(message), "Veyron: startup failed (%s)", vise_status_name(status));
+        std::snprintf(message, sizeof(message), "2Fast: startup failed (%s)", vise_status_name(status));
         host.log(VISE_LOG_ERROR, message);
         stop();
         return status;
     }
     host.log(VISE_LOG_INFO, session.offline
-        ? "Veyron: offline host, ABI " VEYRON_VISE_ABI ", tick only"
-        : "Veyron: ready, v" VEYRON_VERSION ", ABI " VEYRON_VISE_ABI ", GTA VI " VEYRON_GAME_BUILD ", closed (F3)");
+        ? "2Fast: offline host, ABI " FAST_VISE_ABI ", tick only"
+        : "2Fast: ready, v" FAST_VERSION ", ABI " FAST_VISE_ABI ", GTA VI " FAST_GAME_BUILD ", closed (F3)");
     return VISE_OK;
 }
 
@@ -464,5 +480,5 @@ VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* api)
     if (!api || session.host.get() != api)
         return;
     stop();
-    vise::Host(api).log(VISE_LOG_INFO, "Veyron: shutdown");
+    vise::Host(api).log(VISE_LOG_INFO, "2Fast: shutdown");
 }

@@ -5,7 +5,7 @@
 
 #include <cstdint>
 
-namespace veyron {
+namespace fast {
 
 struct Command {
     enum class Kind : std::uint8_t { none, close, tool, spawn, update, cancel_update };

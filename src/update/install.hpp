@@ -6,7 +6,7 @@
 #include <string>
 #include <string_view>
 
-namespace veyron::update {
+namespace fast::update {
 
 enum class Applied : std::uint8_t { ok, damaged, failed };
 

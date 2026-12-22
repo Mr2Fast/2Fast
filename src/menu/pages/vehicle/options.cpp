@@ -1,7 +1,7 @@
 #include "menu/pages/pages.hpp"
 #include "menu/menu.hpp"
 
-namespace veyron::pages {
+namespace fast::pages {
 
 static constexpr Row option_rows[] = {
     {.label = "Warp in", .icon = Icon::person, .kind = RowKind::toggle, .option = SpawnOption::warp_in,

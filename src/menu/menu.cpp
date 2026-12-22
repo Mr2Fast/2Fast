@@ -4,7 +4,7 @@
 
 #include <algorithm>
 
-namespace veyron {
+namespace fast {
 
 int Menu::rows() const noexcept
 {
@@ -139,6 +139,10 @@ Command Menu::choose(const Row& row) noexcept
     case RowKind::car:
         return {Command::Kind::spawn, Tool::none, 0, row.vehicle};
     case RowKind::toggle:
+        if (row.aim != aim::Field::none) {
+            toggle_aim(row.aim);
+            return {};
+        }
         if (row.toggle != Toggle::none)
             preferences.toggles ^= bit(row.toggle);
         else if (row.option != SpawnOption::none)
@@ -152,6 +156,10 @@ Command Menu::choose(const Row& row) noexcept
         return {};
     default:
         break;
+    }
+    if (row.aim != aim::Field::none) {
+        adjust(row, 1, true);
+        return {};
     }
     if (row.update != UpdateChoice::none)
         return choose_update(row);
@@ -167,6 +175,8 @@ Command Menu::choose(const Row& row) noexcept
         adjust(row, 1, true);
         return {};
     }
+    if (row.tool == Tool::teleport_player)
+        return {Command::Kind::tool, row.tool, row.vehicle};
     if (row.tool != Tool::none)
         return {Command::Kind::tool, row.tool, row.tool == Tool::location ? location : hour};
     return {};
@@ -174,6 +184,10 @@ Command Menu::choose(const Row& row) noexcept
 
 void Menu::adjust(const Row& row, int step, bool cycle) noexcept
 {
+    if (row.aim != aim::Field::none) {
+        adjust_aim(row.aim, step, cycle);
+        return;
+    }
     if (row.tool == Tool::set_time) {
         hour = static_cast<std::uint8_t>((hour + 24 + step) % 24);
         result = ToolResult::none;
@@ -213,6 +227,46 @@ Command Menu::choose_update(const Row& row) noexcept
     default:
         return {};
     }
+}
+
+void Menu::adjust_aim(aim::Field field, int step, bool cycle) noexcept
+{
+    auto& aim = preferences.aim;
+    switch (field) {
+    case aim::Field::bone:
+        aim.bone = static_cast<std::uint8_t>((aim.bone + aim::bone_count + step) % aim::bone_count);
+        break;
+    case aim::Field::filter:
+        aim.filter = static_cast<std::uint8_t>((aim.filter + aim::filter_count + step) % aim::filter_count);
+        break;
+    case aim::Field::range: {
+        const int next = static_cast<int>(aim.range) + 5 * step;
+        aim.range = static_cast<std::uint8_t>(cycle && next > 200 ? 5 : std::clamp(next, 5, 200));
+        break;
+    }
+    case aim::Field::smooth: {
+        const int next = static_cast<int>(aim.smooth) + 5 * step;
+        aim.smooth = static_cast<std::uint8_t>(cycle && next > 100 ? 0 : std::clamp(next, 0, 100));
+        break;
+    }
+    default:
+        break;
+    }
+    result = ToolResult::none;
+}
+
+void Menu::toggle_aim(aim::Field field) noexcept
+{
+    auto& aim = preferences.aim;
+    switch (field) {
+    case aim::Field::enabled: aim.enabled = !aim.enabled; break;
+    case aim::Field::only_aiming: aim.only_aiming = !aim.only_aiming; break;
+    case aim::Field::prediction: aim.prediction = !aim.prediction; break;
+    case aim::Field::auto_fire: aim.auto_fire = !aim.auto_fire; break;
+    default:
+        break;
+    }
+    result = ToolResult::none;
 }
 
 void Menu::pin(const Row& entry) noexcept

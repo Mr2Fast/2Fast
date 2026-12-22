@@ -60,10 +60,10 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           gh release create $env:TAG `
-            "dist/Veyron-$env:VERSION-windows-x64.zip" `
-            dist/Veyron.asi `
+            "dist/2Fast-$env:VERSION-windows-x64.zip" `
+            dist/2Fast.asi `
             dist/SHA256SUMS.txt `
             dist/update.json `
-            --title "Veyron $env:VERSION" `
+            --title "2Fast $env:VERSION" `
             --notes-file dist/release-notes.md `
             --verify-tag

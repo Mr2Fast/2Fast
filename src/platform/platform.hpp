@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <filesystem>
 
-namespace veyron {
+namespace fast {
 std::filesystem::path settings_path();
 bool focused() noexcept;
 std::uint64_t now_ms() noexcept;

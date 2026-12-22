@@ -8,7 +8,7 @@
 #include <bit>
 #include <string_view>
 
-namespace veyron {
+namespace fast {
 namespace {
 
 DualSenseReader dualsense;

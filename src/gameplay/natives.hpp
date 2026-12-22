@@ -6,7 +6,7 @@
 #include <cstdint>
 #include <optional>
 
-namespace veyron {
+namespace fast {
 
 template <typename... Args>
 std::optional<int> read_int(vise::game::NativeInvoker game, std::uint64_t hash, Args... args) noexcept

@@ -4,7 +4,7 @@
 #include <span>
 #include <string_view>
 
-namespace veyron::catalog {
+namespace fast::catalog {
 
 inline constexpr std::uint16_t no_vehicle = 0xFFFF;
 

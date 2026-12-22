@@ -7,19 +7,19 @@
 
 int main(int argc, char** argv)
 {
-    using namespace veyron::update;
+    using namespace fast::update;
     const auto running = parse_version(argc > 1 ? argv[1] : "0.4.3");
     if (!running) {
         std::puts("usage: update_live [running version]");
         return 2;
     }
-    const auto folder = std::filesystem::temp_directory_path() / "Veyron-update-live";
+    const auto folder = std::filesystem::temp_directory_path() / "2Fast-update-live";
     Environment environment;
     environment.host = {*running, 1, 10, "1.0.2.1"};
-    environment.plugin = folder / "Veyron.asi";
-    environment.folder = folder / "Veyron";
+    environment.plugin = folder / "2Fast.asi";
+    environment.folder = folder / "2Fast";
     environment.delay = std::chrono::milliseconds(0);
-    Updater updater(std::move(environment), web_network("Veyron/live-check"));
+    Updater updater(std::move(environment), web_network("2Fast/live-check"));
     updater.start();
     Status status;
     for (int i = 0; i < 300; ++i) {

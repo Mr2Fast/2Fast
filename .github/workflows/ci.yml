@@ -46,8 +46,8 @@ jobs:
       - name: Upload plugin
         uses: actions/upload-artifact@v7
         with:
-          name: Veyron-windows-x64
-          path: build/Release/Veyron.asi
+          name: 2Fast-windows-x64
+          path: build/Release/2Fast.asi
           if-no-files-found: error
           retention-days: 14
 

@@ -1,6 +1,6 @@
 # Using the menu
 
-Veyron starts closed. Press **F3** in story mode to open it in the top-left corner. The world keeps running while the menu is open, and you can still walk, look around and drive.
+2Fast starts closed. Press **F3** in story mode to open it in the top-left corner. The world keeps running while the menu is open, and you can still walk, look around and drive.
 
 ## Controls
 
@@ -15,13 +15,13 @@ Veyron starts closed. Press **F3** in story mode to open it in the top-left corn
 
 On Nintendo-style controllers Select is B, Back is A and Pin is Y, matching the button positions. Holding a direction repeats it. Select and Back act once per press.
 
-While the menu is open, Veyron reserves the keys and buttons above so they do not also open the phone, jump, crouch or change the radio. F and the left face button are only reserved on car lists, so on other pages F still gets you into a car. Movement, camera, steering, throttle and brakes keep working.
+While the menu is open, 2Fast reserves the keys and buttons above so they do not also open the phone, jump, crouch or change the radio. F and the left face button are only reserved on car lists, so on other pages F still gets you into a car. Movement, camera, steering, throttle and brakes keep working.
 
 The menu closes when you press F3, press Back on Home, pick Close menu, switch away from the game window or open VISE Menu.
 
 ### Controllers
 
-Veyron reads DualSense and DualSense Edge controllers directly over USB or Bluetooth, without taking them away from the game. Other controllers work through the runner's SDL3 gamepads, with XInput as a fallback. The button prompts in the footer follow the device you used last.
+2Fast reads DualSense and DualSense Edge controllers directly over USB or Bluetooth, without taking them away from the game. Other controllers work through the runner's SDL3 gamepads, with XInput as a fallback. The button prompts in the footer follow the device you used last.
 
 ## Pages
 
@@ -46,7 +46,7 @@ Gameplay options only work in free roam. During a mission they show “Free roam
 | Repair vehicle | Fixes the body, engine and tires of the vehicle you are in. On foot it says “Enter a vehicle first”. |
 | Wash vehicle | Removes all dirt from the vehicle you are in. |
 | Vehicle god mode | Toggle. The vehicle you are in takes no dents, smoke, flat tires or explosions. A vehicle you leave goes back to normal. |
-| Auto flip | Toggle. When your car is tilted past about 60° and has nearly stopped for a second, Veyron sets it back on its wheels. Cars that are still rolling are left alone. |
+| Auto flip | Toggle. When your car is tilted past about 60° and has nearly stopped for a second, 2Fast sets it back on its wheels. Cars that are still rolling are left alone. |
 
 #### Spawn vehicle
 
@@ -65,7 +65,7 @@ When a car is selected, a card next to the menu shows the game's photo of it wit
 | Spawn option | What it does |
 | --- | --- |
 | Warp in | Puts you in the driver's seat. |
-| Delete previous | Removes the last car Veyron spawned, unless you are sitting in it. |
+| Delete previous | Removes the last car 2Fast spawned, unless you are sitting in it. |
 | Unlocked & ready | Unlocks the doors, removes the need for keys and starts the engine. |
 | Remove tracker | Takes the tracker off the car. |
 
@@ -77,7 +77,7 @@ When a car is selected, a card next to the menu shows the game's photo of it wit
 | Location | Use Left and Right to pick one of 18 places, then Select to go there. |
 | Undo teleport | Returns you to where you were before the last teleport, facing the same way. Use it again to go back. |
 
-Veyron loads the destination and looks for the ground or water surface before it moves you. If you are in a vehicle, the vehicle comes with you. If no ground is found in time you stay where you are and see “No ground found there”. Landmarks fall back to a preset height instead. Press Back or F3 while “Teleporting” shows to cancel.
+2Fast loads the destination and looks for the ground or water surface before it moves you. If you are in a vehicle, the vehicle comes with you. If no ground is found in time you stay where you are and see “No ground found there”. Landmarks fall back to a preset height instead. Press Back or F3 while “Teleporting” shows to cancel.
 
 The 18 locations are Vice City Coast, Eastern Metro, Urban Overpass, Vice City North, Vice City South, East Bay, Downtown Tower, West Central, Vice Keys, Vice Keys North, Keys Waterfront, South Coast, Southern Beach, Grassrivers, Ambrosia, NW Highlands, Port Gellhorn and Mount Kalaga.
 
@@ -95,22 +95,22 @@ The 18 locations are Vice City Coast, Eastern Metro, Urban Overpass, Vice City N
 | Panel opacity | 60% to 100% in steps of 5, with the same controls. |
 | Remember toggles | When on, your toggles are saved and turn back on the next time the game starts. |
 | Vehicle photos | Shows the game's photo of the selected car next to the menu. |
-| Check for updates | Looks for a new Veyron on GitHub once per session. See [Updates](#updates). |
+| Check for updates | Looks for a new 2Fast on GitHub once per session. See [Updates](#updates). |
 | Restore defaults | Sets 100% scale, 95% opacity, Remember toggles, Vehicle photos, Check for updates and all spawn options on, and forgets a skipped version. Your toggles, favorites and recent cars stay as they are. |
 
-While an update is waiting, Update Veyron appears at the top of Settings and opens the update page.
+While an update is waiting, Update 2Fast appears at the top of Settings and opens the update page.
 
 ### Updates
 
-With Check for updates on, Veyron asks GitHub for its latest release a few seconds after the game starts. If there is a newer version made for your VISE and game build, the next time you press F3 the Update available page opens on top of Home.
+With Check for updates on, 2Fast asks GitHub for its latest release a few seconds after the game starts. If there is a newer version made for your VISE and game build, the next time you press F3 the Update available page opens on top of Home.
 
 | Option | What it does |
 | --- | --- |
-| Update now | Downloads the new `Veyron.asi`, checks it against the release's SHA-256 and puts it in place. The new version runs from your next game start. Back cancels the download. |
-| Later | Closes the page. Veyron asks again the next time you play. |
-| Skip this version | Veyron stays quiet until an even newer version is out. You can still update from Settings. |
+| Update now | Downloads the new `2Fast.asi`, checks it against the release's SHA-256 and puts it in place. The new version runs from your next game start. Back cancels the download. |
+| Later | Closes the page. 2Fast asks again the next time you play. |
+| Skip this version | 2Fast stays quiet until an even newer version is out. You can still update from Settings. |
 
-Your current `Veyron.asi` is kept in `plugins/Veyron/backup`. The check sends one request to GitHub per session, plus the download if you choose Update now. Nothing else leaves your PC.
+Your current `2Fast.asi` is kept in `plugins/2Fast/backup`. The check sends one request to GitHub per session, plus the download if you choose Update now. Nothing else leaves your PC.
 
 Changes save automatically. See [configuration](configuration.md) for the file format.
 

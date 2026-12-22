@@ -2,7 +2,7 @@
 
 #include <bit>
 
-namespace veyron {
+namespace fast {
 
 MenuButtons menu_buttons() noexcept
 {

@@ -9,7 +9,7 @@
 #include <string_view>
 #include <vector>
 
-namespace veyron::update {
+namespace fast::update {
 
 using Digest = std::array<std::uint8_t, 32>;
 

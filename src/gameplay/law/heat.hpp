@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <memory>
 
-namespace veyron {
+namespace fast {
 
 class HeatRecords {
 public:

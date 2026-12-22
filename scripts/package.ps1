@@ -13,16 +13,16 @@ function Resolve-ProjectPath([string]$path) {
 }
 
 $version = & (Join-Path $PSScriptRoot 'version.ps1')
-$plugin = Join-Path (Resolve-ProjectPath $BuildDir) "$Configuration\Veyron.asi"
+$plugin = Join-Path (Resolve-ProjectPath $BuildDir) "$Configuration\2Fast.asi"
 if (-not (Test-Path -LiteralPath $plugin)) {
     throw "No build found at $plugin. Build the $Configuration configuration first."
 }
 
 $output = Resolve-ProjectPath $OutputDir
-$name = "Veyron-$version-windows-x64"
+$name = "2Fast-$version-windows-x64"
 $staging = Join-Path $output $name
 $archive = Join-Path $output "$name.zip"
-$loosePlugin = Join-Path $output 'Veyron.asi'
+$loosePlugin = Join-Path $output '2Fast.asi'
 $checksums = Join-Path $output 'SHA256SUMS.txt'
 $manifest = Join-Path $output 'update.json'
 
@@ -34,8 +34,8 @@ function Get-CMakeValue([string]$name) {
     }
     $match.Groups[1].Value
 }
-$viseAbi = "$(Get-CMakeValue 'VEYRON_VISE_ABI_MAJOR').$(Get-CMakeValue 'VEYRON_VISE_ABI_MINOR')"
-$gameBuild = Get-CMakeValue 'VEYRON_GAME_BUILD'
+$viseAbi = "$(Get-CMakeValue 'FAST_VISE_ABI_MAJOR').$(Get-CMakeValue 'FAST_VISE_ABI_MINOR')"
+$gameBuild = Get-CMakeValue 'FAST_GAME_BUILD'
 
 foreach ($path in @($staging, $archive, $loosePlugin, $checksums, $manifest)) {
     if (Test-Path -LiteralPath $path) {
@@ -67,12 +67,12 @@ $sums = foreach ($file in @($archive, $loosePlugin)) {
 
 $update = [ordered]@{
     version    = $version
-    asset      = 'Veyron.asi'
+    asset      = '2Fast.asi'
     sha256     = (Get-FileHash -LiteralPath $loosePlugin -Algorithm SHA256).Hash.ToLowerInvariant()
     vise_abi   = $viseAbi
     game_build = $gameBuild
 }
 [System.IO.File]::WriteAllText($manifest, (($update | ConvertTo-Json) + "`n"))
 
-Write-Host "Packaged Veyron $version"
+Write-Host "Packaged 2Fast $version"
 Get-ChildItem -LiteralPath $output -File | ForEach-Object { Write-Host "  $($_.FullName)" }

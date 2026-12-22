@@ -2,9 +2,9 @@
 
 #include <span>
 
-namespace veyron::ui::fonts {
+namespace fast::ui::fonts {
 
-extern const std::span<const unsigned char> oswald;
-extern const std::span<const unsigned char> outfit;
+extern const std::span<const unsigned char> display;
+extern const std::span<const unsigned char> body;
 
 }

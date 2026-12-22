@@ -5,7 +5,7 @@
 #include <array>
 #include <cstdint>
 
-namespace veyron::update {
+namespace fast::update {
 
 enum class Stage : std::uint8_t { off, checking, current, available, downloading, installed };
 enum class Problem : std::uint8_t { none, cancelled, network, damaged, blocked };

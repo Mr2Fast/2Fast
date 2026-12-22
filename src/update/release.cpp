@@ -1,7 +1,7 @@
 #include "release.hpp"
 #include "json.hpp"
 
-namespace veyron::update {
+namespace fast::update {
 
 namespace {
 

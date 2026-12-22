@@ -9,7 +9,7 @@
 #include <cmath>
 #include <initializer_list>
 
-namespace veyron::ui {
+namespace fast::ui {
 
 struct Point { float x, y; };
 

@@ -6,7 +6,7 @@
 #include <filesystem>
 #include <vector>
 
-namespace veyron::ui {
+namespace fast::ui {
 
 struct Drawing;
 void wordmark(Drawing d) noexcept;

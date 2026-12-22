@@ -8,7 +8,7 @@
 
 namespace {
 
-using namespace veyron;
+using namespace fast;
 
 void check(bool valid, const char* message)
 {

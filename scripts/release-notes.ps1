@@ -13,7 +13,7 @@ if (-not $Version) {
     $Version = & (Join-Path $PSScriptRoot 'version.ps1')
 }
 if (-not $Repository) {
-    $Repository = 'itzdaimy/Veyron'
+    $Repository = 'Mr2Fast/2Fast'
 }
 
 $heading = "## [$Version]"
@@ -44,11 +44,11 @@ $notes.Add($changes)
 $notes.Add('')
 $notes.Add('## Install')
 $notes.Add('')
-$notes.Add("1. Download ``Veyron-$Version-windows-x64.zip`` and extract it.")
-$notes.Add('2. Close the game, then copy `Veyron.asi` into your VISE `plugins` folder.')
+$notes.Add("1. Download ``2Fast-$Version-windows-x64.zip`` and extract it.")
+$notes.Add('2. Close the game, then copy `2Fast.asi` into your VISE `plugins` folder.')
 $notes.Add('3. Start story mode and press **F3** to open the menu.')
 $notes.Add('')
-$notes.Add("To update, replace ``Veyron.asi`` and keep ``Veyron.ini``. See the [installation guide]($guide) for requirements and removal.")
+$notes.Add("To update, replace ``2Fast.asi`` and keep ``2Fast.ini``. See the [installation guide]($guide) for requirements and removal.")
 
 if ($Checksums) {
     $notes.Add('')

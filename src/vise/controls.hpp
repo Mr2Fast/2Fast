@@ -8,7 +8,7 @@
 #include <cstdint>
 #include <span>
 
-namespace veyron {
+namespace fast {
 
 enum class Capture : std::uint8_t { menu, car_list, typing };
 

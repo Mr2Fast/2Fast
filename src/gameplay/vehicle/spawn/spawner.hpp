@@ -8,7 +8,7 @@
 
 #include <cstdint>
 
-namespace veyron {
+namespace fast {
 
 class Spawner {
 public:

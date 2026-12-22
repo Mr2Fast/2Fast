@@ -7,11 +7,11 @@
 #include <iterator>
 #include <new>
 
-namespace veyron::ui {
+namespace fast::ui {
 
 namespace {
 
-constexpr const wchar_t* family_prefixes[] = {L"Oswald", L"Outfit"};
+constexpr const wchar_t* family_prefixes[] = {L"Chakra Petch", L"Inter"};
 
 struct Style {
     unsigned family;
@@ -20,7 +20,7 @@ struct Style {
 };
 
 constexpr Style styles[] = {
-    {0, DWRITE_FONT_WEIGHT_SEMI_BOLD, 0.025f},
+    {0, DWRITE_FONT_WEIGHT_BOLD, 0.02f},
     {1, DWRITE_FONT_WEIGHT_MEDIUM, 0.f},
     {1, DWRITE_FONT_WEIGHT_SEMI_BOLD, 0.f},
     {1, DWRITE_FONT_WEIGHT_NORMAL, 0.f},
@@ -71,7 +71,7 @@ bool Rasterizer::load_fonts() noexcept
     Com<IDWriteFontSetBuilder1> builder;
     if (FAILED(factory->CreateFontSetBuilder(builder.GetAddressOf())))
         return false;
-    for (const auto source : {fonts::oswald, fonts::outfit}) {
+    for (const auto source : {fonts::display, fonts::body}) {
         Com<IDWriteFontFileStream> stream;
         UINT64 size = 0;
         const void* data = nullptr;

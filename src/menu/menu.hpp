@@ -4,6 +4,8 @@
 #include "model/navigator.hpp"
 #include "model/row.hpp"
 #include "gameplay/vehicle/catalog/search.hpp"
+#include "gameplay/dump/dump.hpp"
+#include "gameplay/online/players.hpp"
 #include "input/navigation.hpp"
 #include "settings/preferences.hpp"
 #include "update/status.hpp"
@@ -11,7 +13,7 @@
 #include <array>
 #include <string_view>
 
-namespace veyron {
+namespace fast {
 
 inline constexpr char erase_only = '\x7f';
 
@@ -37,6 +39,8 @@ struct Menu {
     Search search;
     update::Status update;
     bool update_offered = false;
+    online::State online;
+    dump::Report dump;
 
     PageId page() const noexcept { return navigator.page(); }
     int row() const noexcept { return navigator.row(); }
@@ -61,6 +65,8 @@ struct Menu {
 private:
     Command choose(const Row& row) noexcept;
     void adjust(const Row& row, int step, bool cycle) noexcept;
+    void adjust_aim(aim::Field field, int step, bool cycle) noexcept;
+    void toggle_aim(aim::Field field) noexcept;
     void pin(const Row& entry) noexcept;
     Command choose_update(const Row& row) noexcept;
     void open_update() noexcept;

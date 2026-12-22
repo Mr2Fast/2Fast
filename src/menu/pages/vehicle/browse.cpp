@@ -1,7 +1,7 @@
 #include "menu/pages/pages.hpp"
 #include "menu/menu.hpp"
 
-namespace veyron::pages {
+namespace fast::pages {
 
 PageView classes_view(const Menu&) noexcept
 {

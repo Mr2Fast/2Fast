@@ -2,7 +2,7 @@
 #include "menu/menu.hpp"
 #include "gameplay/travel/landmarks.hpp"
 
-namespace veyron::pages {
+namespace fast::pages {
 
 PageView teleport_view(const Menu&) noexcept
 {

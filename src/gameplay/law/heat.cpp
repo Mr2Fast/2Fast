@@ -8,7 +8,7 @@
 #include <chrono>
 #include <new>
 
-namespace veyron {
+namespace fast {
 
 namespace {
 

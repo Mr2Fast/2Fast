@@ -1,7 +1,7 @@
 #include "banner.hpp"
 #include "drawing.hpp"
 
-namespace veyron::ui {
+namespace fast::ui {
 
 void wordmark(Drawing d) noexcept
 {
@@ -9,26 +9,28 @@ void wordmark(Drawing d) noexcept
     d.x += 21 * d.scale;
     d.y += 25 * d.scale;
     constexpr Color blush{1.f, 0.59f, 0.72f};
-    d.path({{0, 0}, {11, 0}, {19, 20}, {27, 0}, {38, 0}, {21, 38}, {17, 38}, {0, 0}}, blush, 3);
-    d.circle(0, 0, 1.5f, blush);
-    d.rect(45, 0, 6, 39, white);
-    d.rect(49, 0, 16, 6, white);
-    d.rect(49, 16, 13, 6, white);
-    d.rect(49, 33, 16, 6, white);
-    d.path({{72, 1}, {81, 21}, {90, 1}}, white, 6);
-    d.rect(78, 20, 6, 19, white);
-    d.rect(98, 0, 6, 39, white);
-    d.rect(102, 0, 7, 6, white);
-    d.rect(102, 17, 7, 6, white);
-    d.arc(109, 11.5f, 8.5f, -1.57f, 1.57f, white, 6);
-    d.line(109, 20, 118, 38, white, 6);
-    d.arc(139, 12, 9, 3.14f, 6.29f, white, 6);
-    d.arc(139, 27, 9, 0, 3.15f, white, 6);
-    d.rect(127, 11, 6, 17, white);
-    d.rect(145, 11, 6, 17, white);
-    d.rect(159, 0, 6, 39, white);
-    d.line(162, 1, 179, 38, white, 5);
-    d.rect(176, 0, 6, 39, white);
+    // "2" - accent colour
+    d.rect(0, 0, 26, 6, blush);
+    d.rect(20, 6, 6, 11, blush);
+    d.rect(0, 17, 26, 6, blush);
+    d.rect(0, 23, 6, 11, blush);
+    d.rect(0, 34, 26, 6, blush);
+    // "F"
+    d.rect(36, 0, 6, 40, white);
+    d.rect(36, 0, 24, 6, white);
+    d.rect(36, 17, 18, 6, white);
+    // "A"
+    d.path({{70, 40}, {82, 2}, {94, 40}}, white, 6);
+    d.rect(75, 19, 14, 6, white);
+    // "S"
+    d.rect(106, 0, 26, 6, white);
+    d.rect(106, 6, 6, 11, white);
+    d.rect(106, 17, 26, 6, white);
+    d.rect(126, 23, 6, 11, white);
+    d.rect(106, 34, 26, 6, white);
+    // "T"
+    d.rect(142, 0, 26, 6, white);
+    d.rect(152, 0, 6, 40, white);
 }
 
 void Banner::release(const vise_draw_api_v1& api) noexcept

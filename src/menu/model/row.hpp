@@ -1,6 +1,7 @@
 #pragma once
 
 #include "page.hpp"
+#include "gameplay/aim/options.hpp"
 #include "gameplay/result.hpp"
 #include "gameplay/toggles.hpp"
 #include "gameplay/vehicle/catalog/vehicles.hpp"
@@ -10,7 +11,7 @@
 #include <cstdint>
 #include <string_view>
 
-namespace veyron {
+namespace fast {
 
 enum class Icon : std::uint8_t {
     person, car, globe, sliders, pad, exit, star, clock, scale, opacity, reset, shield, bolt, pin, flip, save,
@@ -30,6 +31,7 @@ struct Row {
     Toggle toggle = Toggle::none;
     Setting setting = Setting::none;
     SpawnOption option = SpawnOption::none;
+    aim::Field aim = aim::Field::none;
     std::uint16_t vehicle = catalog::no_vehicle;
     std::string_view note;
     std::string_view detail;

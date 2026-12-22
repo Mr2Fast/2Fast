@@ -1,6 +1,6 @@
 #include "canvas.hpp"
 
-namespace veyron::preview {
+namespace fast::preview {
 
 void Photo::update(const vise_draw_api_v1& api, Cache& cache, std::uint64_t key, std::uint64_t now) noexcept
 {

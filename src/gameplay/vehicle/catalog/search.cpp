@@ -4,7 +4,7 @@
 #include <algorithm>
 #include <array>
 
-namespace veyron::catalog {
+namespace fast::catalog {
 
 namespace {
 

@@ -2,7 +2,7 @@
 
 #include <windows.h>
 
-namespace veyron {
+namespace fast {
 
 std::filesystem::path settings_path()
 {
@@ -19,7 +19,7 @@ std::filesystem::path settings_path()
     auto directory = std::filesystem::path(name).parent_path();
     if (directory.filename() == L".vise-hot")
         directory = directory.parent_path();
-    return directory / L"Veyron.ini";
+    return directory / L"2Fast.ini";
 }
 
 bool focused() noexcept

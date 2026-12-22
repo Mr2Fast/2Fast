@@ -8,7 +8,7 @@
 #include <mutex>
 #include <vector>
 
-namespace veyron::update {
+namespace fast::update {
 
 namespace {
 

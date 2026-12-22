@@ -2,9 +2,12 @@
 
 #include <cstdint>
 
-namespace veyron {
+namespace fast {
 
-enum class Tool : std::uint8_t { none, repair, wash, clear_wanted, set_time, waypoint, location, undo_teleport };
+enum class Tool : std::uint8_t {
+    none, repair, wash, clear_wanted, set_time, waypoint, location, undo_teleport,
+    teleport_player, dump_server
+};
 
 enum class ToolResult : std::uint8_t {
     none, repaired, cleared, time_set, no_vehicle, no_wanted, in_mission,
@@ -12,7 +15,8 @@ enum class ToolResult : std::uint8_t {
     teleported, no_waypoint, no_ground, no_undo, washed,
     spawning, spawned, model_timeout, spawn_failed, lost_track, spawn_unavailable,
     needs_keyboard, pinned, unpinned, favorites_full,
-    downloading, update_installed, update_cancelled, update_failed, update_damaged, update_blocked
+    downloading, update_installed, update_cancelled, update_failed, update_damaged, update_blocked,
+    no_players, dumped, dump_empty
 };
 
 }

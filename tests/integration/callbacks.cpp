@@ -37,7 +37,7 @@ vise_key_fn key{};
 vise_hud_fn hud{};
 int rectangles = 0;
 int labels = 0;
-veyron::Gamepad pad;
+fast::Gamepad pad;
 int polls = 0;
 bool reading_controller = false;
 std::string screen;
@@ -222,7 +222,7 @@ void test_tools()
     step(true);
     CHECK(world.repairs == 1 && world.tyres == 255 && world.health == 3);
     press(VK_BACK);
-    CHECK(screen.find("2  /  7") != std::string::npos);
+    CHECK(screen.find("2  /  10") != std::string::npos);
     press(VK_UP);
     press(VK_RETURN);
     CHECK(screen.find("Vehicle repaired") == std::string::npos);
@@ -258,7 +258,7 @@ void test_tools()
     for (int i = 0; i < 12; ++i)
         press(VK_RIGHT);
     CHECK(screen.find("00:00") != std::string::npos && !world.changes);
-    pad = {5, veyron::Prompts::playstation};
+    pad = {5, fast::Prompts::playstation};
     step(true);
     pad.x = -32767;
     step(true);
@@ -277,7 +277,7 @@ void test_tools()
     CHECK(screen.find("Could not confirm") != std::string::npos);
     world.apply = true;
     press(VK_BACK);
-    CHECK(screen.find("4  /  7") != std::string::npos);
+    CHECK(screen.find("4  /  10") != std::string::npos);
     press(VK_UP);
     press(VK_UP);
     press(VK_UP);
@@ -335,7 +335,7 @@ void test_spawning()
     press('F');
     CHECK(screen.find("Pinned to favorites") != std::string::npos);
     press(VK_RETURN);
-    CHECK(world.requested == veyron::catalog::vehicle(0)->hash);
+    CHECK(world.requested == fast::catalog::vehicle(0)->hash);
     wait_for("Spawned Progen Emerus");
     CHECK(world.seat == world.spawned && world.tracker == 0 && world.engines.contains(91));
     press(VK_BACK);
@@ -374,7 +374,7 @@ void test_spawning()
 
 }
 
-namespace veyron {
+namespace fast {
 MenuButtons menu_buttons() noexcept
 {
     if (!bridge_available)
@@ -406,9 +406,9 @@ void release_gamepad() noexcept
 int main()
 {
     const auto directory = std::filesystem::temp_directory_path() /
-        ("Veyron-test-" + std::to_string(GetCurrentProcessId()) + "-" + std::to_string(GetTickCount64()));
+        ("2Fast-test-" + std::to_string(GetCurrentProcessId()) + "-" + std::to_string(GetTickCount64()));
     CHECK(std::filesystem::create_directory(directory));
-    preferences = directory / "Veyron.ini";
+    preferences = directory / "2Fast.ini";
     auto host = make_host();
     vise_plugin_info_v1 info{};
     --host.abi_minor;
@@ -428,9 +428,9 @@ int main()
 
     host = make_host();
     CHECK(vise_plugin_init(&host, &info) == VISE_OK);
-    CHECK(vise::view(info.name) == "Veyron" && tick && hud && key);
+    CHECK(vise::view(info.name) == "2Fast Menu" && tick && hud && key);
     CHECK(vise_plugin_init(&host, &info) == VISE_ERR_ALREADY_REGISTERED);
-    pad = {1, veyron::Prompts::xbox, 0, 0, true, true};
+    pad = {1, fast::Prompts::xbox, 0, 0, true, true};
     step(false);
     CHECK(polls == 0);
     pad = {};
@@ -451,17 +451,17 @@ int main()
     step(false);
     CHECK(!reading_controller);
 
-    pad = {1, veyron::Prompts::playstation};
+    pad = {1, fast::Prompts::playstation};
     toggle();
     step(true);
     pad.y = -32767;
     step(true);
-    CHECK(screen.find("7  /  7") != std::string::npos);
+    CHECK(screen.find("10  /  10") != std::string::npos);
     step(true);
     pad = {};
     fail_controls = true;
     press(VK_DOWN);
-    CHECK(screen.find("1  /  7") != std::string::npos);
+    CHECK(screen.find("1  /  10") != std::string::npos);
     fail_controls = false;
     step(true);
     toggle();
@@ -506,7 +506,7 @@ int main()
     hud(nullptr, nullptr);
     step(false);
 
-    pad = {1, veyron::Prompts::xbox, 0, 0, true};
+    pad = {1, fast::Prompts::xbox, 0, 0, true};
     toggle();
     step(true);
     CHECK(screen.find("Teleport") != std::string::npos && screen.find("Vehicle") != std::string::npos);
@@ -514,7 +514,7 @@ int main()
     step(true);
     CHECK(screen.find("Teleport") != std::string::npos);
     pad.select = false;
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < 7; ++i) {
         pad.y = 32767;
         step(true);
         pad.y = 0;
@@ -549,7 +549,7 @@ int main()
     pad = {};
     step(true);
     CHECK(screen.find("Backspace") != std::string::npos);
-    pad = {2, veyron::Prompts::playstation, 0, 0, false, true};
+    pad = {2, fast::Prompts::playstation, 0, 0, false, true};
     step(true);
     CHECK(screen.find("BACK") != std::string::npos && screen.find("Backspace") == std::string::npos);
     pad.back = false;
@@ -583,7 +583,7 @@ int main()
     pad.back = true;
     step(false);
     step(false);
-    pad = {3, veyron::Prompts::nintendo};
+    pad = {3, fast::Prompts::nintendo};
     toggle();
     step(true);
     CHECK(screen.find("B\n") != std::string::npos);
@@ -594,15 +594,15 @@ int main()
     step(false);
     step(false);
 
-    pad = {1, veyron::Prompts::xbox, 0, 32767};
+    pad = {1, fast::Prompts::xbox, 0, 32767};
     toggle();
     step(true);
     clock_ms += 400;
     step(true);
-    CHECK(screen.find("1  /  7") != std::string::npos);
+    CHECK(screen.find("1  /  10") != std::string::npos);
     pad.y = 0;
     step(true);
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < 7; ++i) {
         pad.y = 32767;
         step(true);
         pad.y = 0;
@@ -658,6 +658,9 @@ int main()
     press(VK_DOWN);
     press(VK_DOWN);
     press(VK_DOWN);
+    press(VK_DOWN);
+    press(VK_DOWN);
+    press(VK_DOWN);
     press(VK_RETURN);
     CHECK(screen.find("105%") != std::string::npos && screen.find("90%") != std::string::npos);
     press(VK_UP);
@@ -669,11 +672,14 @@ int main()
     const std::string content{std::istreambuf_iterator<char>(saved), {}};
     CHECK(content.find("scale=100") != std::string::npos && content.find("opacity=95") != std::string::npos);
     saved.close();
-    std::ofstream(preferences) << "[Veyron]\nscale=120\nopacity=invalid\n";
+    std::ofstream(preferences) << "[2Fast]\nscale=120\nopacity=invalid\n";
     CHECK(vise_plugin_init(&host, &info) == VISE_OK);
     step(false);
     toggle();
     step(true);
+    press(VK_DOWN);
+    press(VK_DOWN);
+    press(VK_DOWN);
     press(VK_DOWN);
     press(VK_DOWN);
     press(VK_DOWN);
@@ -703,18 +709,21 @@ int main()
     press(VK_DOWN);
     press(VK_DOWN);
     press(VK_DOWN);
+    press(VK_DOWN);
+    press(VK_DOWN);
+    press(VK_DOWN);
     press(VK_RETURN);
     CHECK(screen.find("110%") != std::string::npos);
     vise_plugin_shutdown(&host);
 
     world = {};
-    std::ofstream(preferences) << "[Veyron]\nscale=100\nopacity=95\nremember_toggles=1\ntoggles=god_mode,infinite_stamina\n";
+    std::ofstream(preferences) << "[2Fast]\nscale=100\nopacity=95\nremember_toggles=1\ntoggles=god_mode,infinite_stamina\n";
     CHECK(vise_plugin_init(&host, &info) == VISE_OK);
     step(false);
     CHECK(world.invincible.contains(world.player.lo) && world.stamina.contains(world.player.lo));
     toggle();
     step(true);
-    for (int i = 0; i < 4; ++i)
+    for (int i = 0; i < 7; ++i)
         press(VK_DOWN);
     press(VK_RETURN);
     press(VK_DOWN);
@@ -728,14 +737,14 @@ int main()
     CHECK(world.invincible.contains(world.player.lo));
     vise_plugin_shutdown(&host);
     world = {};
-    std::ofstream(preferences) << "[Veyron]\nscale=100\nopacity=95\nremember_toggles=0\ntoggles=god_mode\n";
+    std::ofstream(preferences) << "[2Fast]\nscale=100\nopacity=95\nremember_toggles=0\ntoggles=god_mode\n";
     CHECK(vise_plugin_init(&host, &info) == VISE_OK);
     step(false);
     clock_ms += 300;
     step(false);
     CHECK(world.invincible.empty() && world.calls == 0);
     vise_plugin_shutdown(&host);
-    std::ofstream(preferences) << "[Veyron]\nscale=100\nopacity=95\nremember_toggles=1\ntoggles=god_mode,bogus\n";
+    std::ofstream(preferences) << "[2Fast]\nscale=100\nopacity=95\nremember_toggles=1\ntoggles=god_mode,bogus\n";
     CHECK(vise_plugin_init(&host, &info) == VISE_OK);
     step(false);
     CHECK(world.invincible.empty() && world.calls == 0);

@@ -1,10 +1,10 @@
-# Contributing to Veyron
+# Contributing to 2Fast
 
 Thanks for helping out. This guide covers what fits the project and how to get a change merged.
 
 ## Scope
 
-Veyron is a menu for **offline GTA VI story mode**. Contributions that add online features, bypass anti-cheat, affect other players or hide the plugin from the game will be closed.
+2Fast is a menu for **offline GTA VI story mode**. Contributions that add online features, bypass anti-cheat, affect other players or hide the plugin from the game will be closed.
 
 Good contributions include new story-mode options, fixes, controller support, performance work, tests and documentation.
 
@@ -25,7 +25,7 @@ Good contributions include new story-mode options, fixes, controller support, pe
 ## Tests
 
 - Run `ctest --test-dir build -C Release --output-on-failure` before opening a pull request. CI runs the same tests on every push and pull request.
-- Add or extend an offline test for new behavior. The simulated game in `tests/gameplay/world.hpp` covers most natives Veyron uses.
+- Add or extend an offline test for new behavior. The simulated game in `tests/gameplay/world.hpp` covers most natives 2Fast uses.
 - If the change needs an in-game check, describe the steps you ran and what you saw, with your VISE version, game build, runner and input device.
 
 ## Pull requests

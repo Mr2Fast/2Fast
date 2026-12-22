@@ -7,7 +7,7 @@
 #include <optional>
 #include <string_view>
 
-namespace veyron::update {
+namespace fast::update {
 
 struct Version {
     std::uint16_t major = 0;

@@ -37,6 +37,7 @@ struct World {
     bool scene_active = false;
     bool focused = false;
     bool collision = true;
+    bool online_signed = false;
     vise::Vec3 position{10, 20, 30};
     float heading = 1.5f;
     int moves = 0;
@@ -71,6 +72,18 @@ struct World {
     vise_status_t invoke(std::uint64_t hash, vise_native_ctx_v1& call)
     {
         using namespace vise::natives;
+        // Online polling runs every second and is not part of the tool flow,
+        // so it does not count towards calls.
+        if (hash == 0x68F3A3FA45CE9514ULL) {  // NETWORK_IS_SIGNED_ONLINE
+            require(!call.arg_count, hash);
+            call.return_count = 1;
+            call.returns[0] = online_signed ? 1 : 0;
+            return VISE_OK;
+        }
+        if (hash == 0x7A229EFFC2F1539CULL) {  // NETWORK_SET_SCRIPT_IS_SAFE_FOR_NETWORK_GAME
+            require(call.arg_count == 1, hash);
+            return VISE_OK;
+        }
         ++calls;
         if (hash == failure)
             return VISE_ERR_UNAVAILABLE;

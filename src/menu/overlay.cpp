@@ -9,7 +9,7 @@
 #include <cmath>
 #include <cstdio>
 
-namespace veyron {
+namespace fast {
 
 using namespace ui;
 

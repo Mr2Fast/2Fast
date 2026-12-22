@@ -5,7 +5,7 @@
 #include <cstdio>
 #include <string_view>
 
-namespace veyron {
+namespace fast {
 
 struct Menu;
 
@@ -43,6 +43,12 @@ PageView teleport_view(const Menu& menu) noexcept;
 Row teleport_row(const Menu& menu, int index) noexcept;
 PageView world_view(const Menu& menu) noexcept;
 Row world_row(const Menu& menu, int index) noexcept;
+PageView online_view(const Menu& menu) noexcept;
+Row online_row(const Menu& menu, int index) noexcept;
+PageView aim_view(const Menu& menu) noexcept;
+Row aim_row(const Menu& menu, int index) noexcept;
+PageView server_view(const Menu& menu) noexcept;
+Row server_row(const Menu& menu, int index) noexcept;
 PageView settings_view(const Menu& menu) noexcept;
 Row settings_row(const Menu& menu, int index) noexcept;
 PageView controls_view(const Menu& menu) noexcept;

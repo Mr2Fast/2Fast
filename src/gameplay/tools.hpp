@@ -3,11 +3,12 @@
 #include <cstdint>
 
 #include <vise.hpp>
+#include "dump/dump.hpp"
 #include "law/heat.hpp"
 #include "result.hpp"
 #include "travel/teleport.hpp"
 
-namespace veyron {
+namespace fast {
 
 class Gameplay {
 public:
@@ -15,6 +16,7 @@ public:
     ToolResult update(vise::Host host, std::uint64_t now) noexcept;
     bool pending() const noexcept { return player.valid() || travel.pending(); }
     unsigned progress() const noexcept { return travel.pending() ? travel.progress() : heat.progress(); }
+    dump::Report dump_result() const noexcept { return dump_report; }
     void cancel(vise::Host host) noexcept
     {
         stop_heat_check();
@@ -32,6 +34,7 @@ private:
     vise::NativeHandle player{};
     HeatSearch heat;
     Teleport travel;
+    dump::Report dump_report;
     std::uint64_t started = 0;
     std::uint64_t check_at = 0;
     bool had_stars = false;

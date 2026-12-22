@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-namespace veyron {
+namespace fast {
 
 enum class SpawnOption : std::uint8_t { none, warp_in, delete_previous, ready, remove_tracker };
 

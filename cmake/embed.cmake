@@ -1,4 +1,4 @@
-function(veyron_embed output header namespace)
+function(fast_embed output header namespace)
     set(row "")
     foreach(column RANGE 1 20)
         string(APPEND row "0x[0-9a-f][0-9a-f],")

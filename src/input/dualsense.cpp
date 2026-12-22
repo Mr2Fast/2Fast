@@ -1,6 +1,6 @@
 #include "dualsense.hpp"
 
-namespace veyron {
+namespace fast {
 
 Gamepad decode_dualsense(std::span<const std::uint8_t> report) noexcept
 {

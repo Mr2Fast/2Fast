@@ -12,7 +12,7 @@
 #include <string_view>
 #include <vector>
 
-namespace veyron::ui {
+namespace fast::ui {
 
 struct Glyphs {
     std::vector<std::uint8_t> pixels;

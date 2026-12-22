@@ -1,10 +1,10 @@
-# Veyron documentation
+# 2Fast documentation
 
 ## Players
 
 - [Installation](installation.md): requirements, install, update and removal
 - [Using the menu](usage.md): controls, pages, toggles and teleport
-- [Configuration](configuration.md): `Veyron.ini` and the header image
+- [Configuration](configuration.md): `2Fast.ini` and the header image
 - [Troubleshooting](troubleshooting.md): log messages, common problems and known limitations
 
 ## Contributors

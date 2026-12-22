@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cstdlib>
 
-namespace veyron {
+namespace fast {
 
 static Action direction(Gamepad pad, Action held) noexcept
 {

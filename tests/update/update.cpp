@@ -23,13 +23,13 @@
 
 namespace {
 
-using namespace veyron::update;
+using namespace fast::update;
 using namespace std::chrono_literals;
 namespace fs = std::filesystem;
 
-const std::string release_url = "https://api.github.com/repos/itzdaimy/Veyron/releases/latest";
-const std::string asset_url = "https://github.com/itzdaimy/Veyron/releases/download/v0.5.0/Veyron.asi";
-const std::string manifest_url = "https://github.com/itzdaimy/Veyron/releases/download/v0.5.0/update.json";
+const std::string release_url = "https://api.github.com/repos/Mr2Fast/2Fast/releases/latest";
+const std::string asset_url = "https://github.com/Mr2Fast/2Fast/releases/download/v0.5.0/2Fast.asi";
+const std::string manifest_url = "https://github.com/Mr2Fast/2Fast/releases/download/v0.5.0/update.json";
 
 void write_file(const fs::path& path, const std::string& bytes)
 {
@@ -67,7 +67,7 @@ std::string release_json(const std::string& tag, bool with_manifest)
 {
     std::string json = R"({"tag_name":")" + tag + R"(","draft":false,"prerelease":false,)"
         R"("body":"### Added\r\n\r\n- Car lists show the game's own photo of the selected car in a card next to the menu.\r\n- Second",)"
-        R"("assets":[{"name":"Veyron.asi","browser_download_url":")" + asset_url + R"("})";
+        R"("assets":[{"name":"2Fast.asi","browser_download_url":")" + asset_url + R"("})";
     if (with_manifest)
         json += R"(,{"name":"update.json","browser_download_url":")" + manifest_url + R"("})";
     return json + "]}";
@@ -76,7 +76,7 @@ std::string release_json(const std::string& tag, bool with_manifest)
 std::string manifest_json(const std::string& version, const std::string& sha, const std::string& abi = "1.10",
                           const std::string& build = "1.0.2.1")
 {
-    return R"({"version":")" + version + R"(","asset":"Veyron.asi","sha256":")" + sha + R"(","vise_abi":")" + abi +
+    return R"({"version":")" + version + R"(","asset":"2Fast.asi","sha256":")" + sha + R"(","vise_abi":")" + abi +
            R"(","game_build":")" + build + R"("})";
 }
 
@@ -113,7 +113,7 @@ void test_release()
 
     const auto bullet = first_bullet(release->notes, 44);
     CHECK(bullet.size() <= 47 && bullet.starts_with("Car lists show the game's own photo of") && bullet.ends_with("\xE2\x80\xA6"));
-    CHECK(first_bullet("- Short `Veyron.ini` [docs](https://x) **bold**\n- Next", 44) == "Short Veyron.ini docs bold");
+    CHECK(first_bullet("- Short `2Fast.ini` [docs](https://x) **bold**\n- Next", 44) == "Short 2Fast.ini docs bold");
     CHECK(first_bullet("no bullets here", 44).empty());
 
     const std::string sha(64, 'a');
@@ -121,7 +121,7 @@ void test_release()
     CHECK(manifest && manifest->abi_major == 1 && manifest->abi_minor == 10 && manifest->sha256[0] == 0xaa);
     CHECK(!parse_manifest(manifest_json("0.5.0", "abc")) && !parse_manifest(manifest_json("0.5.0", sha, "1")));
     CHECK(!parse_manifest(R"({"version":"0.5.0"})"));
-    const auto packaged = parse_manifest("{\r\n    \"version\":  \"0.4.3\",\r\n    \"asset\":  \"Veyron.asi\",\r\n"
+    const auto packaged = parse_manifest("{\r\n    \"version\":  \"0.4.3\",\r\n    \"asset\":  \"2Fast.asi\",\r\n"
                                          "    \"sha256\":  \"" + sha + "\",\r\n    \"vise_abi\":  \"1.10\",\r\n"
                                          "    \"game_build\":  \"1.0.2.1\"\r\n}\n");
     CHECK(packaged && packaged->version == (Version{0, 4, 3}) && packaged->game_build == "1.0.2.1");
@@ -161,15 +161,15 @@ void test_install(const fs::path& scratch)
     CHECK(sha256_file(file, digest) && hex(digest) == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
     CHECK(!sha256_file(scratch / "missing.bin", digest));
 
-    CHECK(plugin_source(L"C:\\vodka\\plugins\\.vise-hot\\Veyron.3.1234.asi") == L"C:\\vodka\\plugins\\Veyron.asi");
-    CHECK(plugin_source(L"C:\\vodka\\plugins\\Veyron.asi") == L"C:\\vodka\\plugins\\Veyron.asi");
-    CHECK(plugin_source(L"C:\\vodka\\plugins\\.vise-hot\\Veyron-test.7.99.asi") == L"C:\\vodka\\plugins\\Veyron-test.asi");
+    CHECK(plugin_source(L"C:\\vodka\\plugins\\.vise-hot\\2Fast.3.1234.asi") == L"C:\\vodka\\plugins\\2Fast.asi");
+    CHECK(plugin_source(L"C:\\vodka\\plugins\\2Fast.asi") == L"C:\\vodka\\plugins\\2Fast.asi");
+    CHECK(plugin_source(L"C:\\vodka\\plugins\\.vise-hot\\2Fast-test.7.99.asi") == L"C:\\vodka\\plugins\\2Fast-test.asi");
 
     const auto plugins = scratch / "plugins";
-    fs::create_directories(plugins / "Veyron" / "update");
-    const auto plugin = plugins / "Veyron.asi";
-    const auto backups = plugins / "Veyron" / "backup";
-    const auto download = plugins / "Veyron" / "update" / "Veyron-0.5.0.asi.part";
+    fs::create_directories(plugins / "2Fast" / "update");
+    const auto plugin = plugins / "2Fast.asi";
+    const auto backups = plugins / "2Fast" / "backup";
+    const auto download = plugins / "2Fast" / "update" / "2Fast-0.5.0.asi.part";
 
     write_file(plugin, "old plugin");
     write_file(download, "new plugin");
@@ -179,14 +179,14 @@ void test_install(const fs::path& scratch)
     CHECK(read_file(plugin) == "old plugin" && !fs::exists(download) && !problem.empty());
 
     fs::create_directories(backups);
-    write_file(backups / "Veyron-0.4.1.asi", "older backup");
+    write_file(backups / "2Fast-0.4.1.asi", "older backup");
     write_file(download, "new plugin");
     const auto expected = parse_manifest(manifest_json("0.5.0", digest_of(scratch, "new plugin")))->sha256;
     CHECK(apply(download, expected, plugin, backups, "0.4.3", problem) == Applied::ok);
-    CHECK(read_file(plugin) == "new plugin" && read_file(backups / "Veyron-0.4.3.asi") == "old plugin");
-    CHECK(!fs::exists(backups / "Veyron-0.4.1.asi") && !fs::exists(plugins / "Veyron" / "update"));
+    CHECK(read_file(plugin) == "new plugin" && read_file(backups / "2Fast-0.4.3.asi") == "old plugin");
+    CHECK(!fs::exists(backups / "2Fast-0.4.1.asi") && !fs::exists(plugins / "2Fast" / "update"));
 
-    fs::create_directories(plugins / "Veyron" / "update");
+    fs::create_directories(plugins / "2Fast" / "update");
     write_file(download, "new plugin");
     CHECK(apply(download, expected, plugins / "Missing.asi", backups, "0.4.3", problem) == Applied::failed);
     CHECK(read_file(plugin) == "new plugin" && !fs::exists(download));
@@ -194,19 +194,19 @@ void test_install(const fs::path& scratch)
     wchar_t system[MAX_PATH];
     CHECK(GetSystemDirectoryW(system, MAX_PATH));
     const auto loaded_folder = scratch / "loaded";
-    fs::create_directories(loaded_folder / "Veyron" / "update");
-    const auto loaded = loaded_folder / "Veyron.asi";
+    fs::create_directories(loaded_folder / "2Fast" / "update");
+    const auto loaded = loaded_folder / "2Fast.asi";
     CHECK(CopyFileW((fs::path(system) / L"version.dll").c_str(), loaded.c_str(), FALSE));
     const auto original_size = fs::file_size(loaded);
     const HMODULE module = LoadLibraryExW(loaded.c_str(), nullptr, DONT_RESOLVE_DLL_REFERENCES);
     CHECK(module);
     CHECK(!CopyFileW(file.c_str(), loaded.c_str(), FALSE));
-    const auto staged = loaded_folder / "Veyron" / "update" / "Veyron-0.5.0.asi.part";
+    const auto staged = loaded_folder / "2Fast" / "update" / "2Fast-0.5.0.asi.part";
     write_file(staged, "new plugin");
-    CHECK(apply(staged, expected, loaded, loaded_folder / "Veyron" / "backup", "0.4.3", problem) == Applied::ok);
+    CHECK(apply(staged, expected, loaded, loaded_folder / "2Fast" / "backup", "0.4.3", problem) == Applied::ok);
     CHECK(read_file(loaded) == "new plugin");
     FreeLibrary(module);
-    CHECK(fs::file_size(loaded_folder / "Veyron" / "backup" / "Veyron-0.4.3.asi") == original_size);
+    CHECK(fs::file_size(loaded_folder / "2Fast" / "backup" / "2Fast-0.4.3.asi") == original_size);
 }
 
 class FakeNetwork final : public Network {
@@ -305,7 +305,7 @@ Setup make_updater(const fs::path& folder, const std::string& tag, const std::st
     Setup setup;
     setup.plugins = folder / "plugins";
     fs::create_directories(setup.plugins);
-    write_file(setup.plugins / "Veyron.asi", "old plugin");
+    write_file(setup.plugins / "2Fast.asi", "old plugin");
     auto network = std::make_unique<FakeNetwork>();
     network->pages[release_url] = release_json(tag, !manifest.empty());
     if (!manifest.empty())
@@ -315,8 +315,8 @@ Setup make_updater(const fs::path& folder, const std::string& tag, const std::st
     setup.network = network.get();
     Environment environment;
     environment.host = {{0, 4, 3}, 1, 10, "1.0.2.1"};
-    environment.plugin = setup.plugins / "Veyron.asi";
-    environment.folder = setup.plugins / "Veyron";
+    environment.plugin = setup.plugins / "2Fast.asi";
+    environment.folder = setup.plugins / "2Fast";
     environment.delay = 0ms;
     setup.updater = std::make_unique<Updater>(std::move(environment), std::move(network));
     return setup;
@@ -337,19 +337,19 @@ void test_updater(const fs::path& scratch)
     setup.updater->start();
     auto status = wait_for(*setup.updater, settled);
     CHECK(status.stage == Stage::available && status.latest == (Version{0, 5, 0}));
-    CHECK(std::string(status.title.data()) == "Veyron 0.5.0" && std::string(status.version.data()) == "0.5.0");
+    CHECK(std::string(status.title.data()) == "2Fast 0.5.0" && std::string(status.version.data()) == "0.5.0");
     CHECK(std::string(status.current.data()) == "you have 0.4.3");
     CHECK(std::string(status.notes.data()).starts_with("Car lists show"));
     Log entry;
-    CHECK(setup.updater->take_log(entry) && !entry.warning && entry.text == "Veyron: update 0.5.0 is available");
+    CHECK(setup.updater->take_log(entry) && !entry.warning && entry.text == "2Fast: update 0.5.0 is available");
     CHECK(!setup.updater->take_log(entry));
 
     setup.updater->install();
     status = wait_for(*setup.updater, [](const Status& s) { return s.stage == Stage::installed; });
     CHECK(status.stage == Stage::installed && status.progress == 100);
-    CHECK(read_file(setup.plugins / "Veyron.asi") == "new plugin");
-    CHECK(read_file(setup.plugins / "Veyron" / "backup" / "Veyron-0.4.3.asi") == "old plugin");
-    CHECK(!fs::exists(setup.plugins / "Veyron" / "update"));
+    CHECK(read_file(setup.plugins / "2Fast.asi") == "new plugin");
+    CHECK(read_file(setup.plugins / "2Fast" / "backup" / "2Fast-0.4.3.asi") == "old plugin");
+    CHECK(!fs::exists(setup.plugins / "2Fast" / "update"));
     CHECK(setup.updater->take_log(entry) && entry.text.find("installed 0.5.0") != std::string::npos);
     setup.updater->install();
     CHECK(setup.updater->status().stage == Stage::installed);
@@ -360,7 +360,7 @@ void test_updater(const fs::path& scratch)
     damaged.updater->install();
     status = wait_for(*damaged.updater, [](const Status& s) { return s.problem != Problem::none; });
     CHECK(status.stage == Stage::available && status.problem == Problem::damaged);
-    CHECK(read_file(damaged.plugins / "Veyron.asi") == "old plugin");
+    CHECK(read_file(damaged.plugins / "2Fast.asi") == "old plugin");
 
     auto held = make_updater(scratch / "cancel", "v0.5.0", manifest_json("0.5.0", good), true);
     held.updater->start();
@@ -372,7 +372,7 @@ void test_updater(const fs::path& scratch)
     held.network->release();
     status = wait_for(*held.updater, [](const Status& s) { return s.stage != Stage::downloading; });
     CHECK(status.stage == Stage::available && status.problem == Problem::cancelled);
-    CHECK(read_file(held.plugins / "Veyron.asi") == "old plugin" && !fs::exists(held.plugins / "Veyron" / "update"));
+    CHECK(read_file(held.plugins / "2Fast.asi") == "old plugin" && !fs::exists(held.plugins / "2Fast" / "update"));
 
     auto quitting = make_updater(scratch / "quit", "v0.5.0", manifest_json("0.5.0", good), true);
     quitting.updater->start();
@@ -380,8 +380,8 @@ void test_updater(const fs::path& scratch)
     quitting.updater->install();
     CHECK(quitting.network->wait_started());
     quitting.updater.reset();
-    CHECK(read_file(quitting.plugins / "Veyron.asi") == "old plugin");
-    CHECK(!fs::exists(quitting.plugins / "Veyron" / "update" / "Veyron-0.5.0.asi.part"));
+    CHECK(read_file(quitting.plugins / "2Fast.asi") == "old plugin");
+    CHECK(!fs::exists(quitting.plugins / "2Fast" / "update" / "2Fast-0.5.0.asi.part"));
 
     const auto quiet = [&](const char* name, const std::string& tag, const std::string& manifest, bool warning) {
         auto other = make_updater(scratch / name, tag, manifest);
@@ -411,7 +411,7 @@ void test_updater(const fs::path& scratch)
 
 int main()
 {
-    const auto scratch = fs::temp_directory_path() / ("Veyron-update-" + std::to_string(GetCurrentProcessId()));
+    const auto scratch = fs::temp_directory_path() / ("2Fast-update-" + std::to_string(GetCurrentProcessId()));
     fs::remove_all(scratch);
     fs::create_directories(scratch);
     test_versions();

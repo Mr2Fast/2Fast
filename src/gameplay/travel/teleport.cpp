@@ -4,7 +4,7 @@
 
 #include <algorithm>
 
-namespace veyron {
+namespace fast {
 
 using vise::game::NativeInvoker;
 using vise::NativeHandle;
@@ -46,6 +46,18 @@ ToolResult Teleport::undo(vise::Host host, NativeHandle ped, std::uint64_t now) 
     return start(host, ped, back->position, std::nullopt, back->heading, false, now);
 }
 
+ToolResult Teleport::to_player(vise::Host host, NativeHandle ped, int index, std::uint64_t now) noexcept
+{
+    const NativeInvoker game(host);
+    const auto other = game.try_call<NativeHandle>(PLAYER::GET_PLAYER_PED, index);
+    if (!other || !other->valid())
+        return ToolResult::no_player;
+    const auto position = read_vec3(game, ENTITY::GET_ENTITY_COORDS, *other, true);
+    if (!position)
+        return ToolResult::no_player;
+    return start(host, ped, {position->x, position->y, position->z}, position->z, std::nullopt, true, now);
+}
+
 ToolResult Teleport::start(vise::Host host, NativeHandle ped, Vec3 destination, std::optional<float> fallback_z,
                            std::optional<float> heading, bool find_ground, std::uint64_t now) noexcept
 {
@@ -77,7 +89,7 @@ ToolResult Teleport::start(vise::Host host, NativeHandle ped, Vec3 destination, 
     streaming.set_focus_pos_and_vel(focus);
     streaming.request_collision_at_coord(focus);
     if (!streaming.load_scene_start_sphere(focus, 80.f))
-        host.log(VISE_LOG_WARN, "Veyron: teleport scene load did not start, waiting on collision");
+        host.log(VISE_LOG_WARN, "2Fast: teleport scene load did not start, waiting on collision");
     return ToolResult::checking;
 }
 

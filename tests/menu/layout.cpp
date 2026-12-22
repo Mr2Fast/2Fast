@@ -23,7 +23,7 @@
 namespace {
 
 using namespace Gdiplus;
-using namespace veyron;
+using namespace fast;
 
 constexpr CLSID png{0x557cf406, 0x1a04, 0x11d3, {0x9a,0x73,0x00,0x00,0xf8,0x1e,0xf3,0x2e}};
 std::filesystem::path banner_path;
@@ -362,7 +362,7 @@ void snapshot(float width, float height, Menu menu, const wchar_t* name, bool br
     check(frame.clips == 0 && frame.labels >= 4, "Invalid settled frame");
     check(!frame.fallback_labels, "Text fell back to the default font");
     check(frame.created == created, "Labels were not cached between frames");
-    check(frame.peak <= 4, "Veyron used more than four canvases");
+    check(frame.peak <= 4, "2Fast used more than four canvases");
 
     if (!banner_path.empty())
         check(frame.uploads == 1 && frame.draws == opening_draws + 1, "Banner should be uploaded once per opening");
@@ -449,7 +449,7 @@ void test_long_session()
     menu.handle(Action::select);
     menu.handle(Action::down);
     settled();
-    check(frame.peak <= 4, "Veyron used more than four canvases in a long session");
+    check(frame.peak <= 4, "2Fast used more than four canvases in a long session");
     overlay.hide(api);
     check(frame.canvases.empty(), "Canvases were not released after a long session");
 }
@@ -457,7 +457,7 @@ void test_long_session()
 void test_banner()
 {
     const auto path = std::filesystem::temp_directory_path() /
-        ("Veyron-banner-" + std::to_string(GetCurrentProcessId()) + ".png");
+        ("2Fast-banner-" + std::to_string(GetCurrentProcessId()) + ".png");
     {
         Bitmap bands(160, 90);
         Graphics g(&bands);
@@ -625,7 +625,7 @@ int wmain(int argc, wchar_t** argv)
     update::Status status;
     status.stage = update::Stage::available;
     status.latest = {0, 5, 0};
-    std::snprintf(status.title.data(), status.title.size(), "Veyron 0.5.0");
+    std::snprintf(status.title.data(), status.title.size(), "2Fast 0.5.0");
     std::snprintf(status.version.data(), status.version.size(), "0.5.0");
     std::snprintf(status.current.data(), status.current.size(), "you have 0.4.3");
     std::snprintf(status.notes.data(), status.notes.size(), "Car lists show the game's own photo of the\xE2\x80\xA6");

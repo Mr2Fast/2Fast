@@ -3,11 +3,12 @@
 #include <algorithm>
 #include <cstdio>
 
-namespace veyron::ui {
+namespace fast::ui {
 
 static bool teleporting(Tool tool) noexcept
 {
-    return tool == Tool::waypoint || tool == Tool::location || tool == Tool::undo_teleport;
+    return tool == Tool::waypoint || tool == Tool::location || tool == Tool::undo_teleport ||
+           tool == Tool::teleport_player;
 }
 
 static bool success(ToolResult result) noexcept
@@ -19,6 +20,7 @@ static bool success(ToolResult result) noexcept
     case ToolResult::stars_only:
     case ToolResult::teleported:
     case ToolResult::washed:
+    case ToolResult::dumped:
     case ToolResult::spawned:
     case ToolResult::pinned:
     case ToolResult::unpinned:
@@ -48,6 +50,9 @@ static std::string_view message(const Menu& menu, const Row& row, char* buffer, 
     case ToolResult::no_wanted: return "No stars or heat found";
     case ToolResult::in_mission: return "Free roam only";
     case ToolResult::no_player: return "Player unavailable";
+    case ToolResult::no_players: return "No other players online";
+    case ToolResult::dumped: return "Server files dumped";
+    case ToolResult::dump_empty: return "No server resources found";
     case ToolResult::unavailable: return "Unavailable right now";
     case ToolResult::incomplete: return "Repair incomplete";
     case ToolResult::unconfirmed: return "Could not confirm the change";
@@ -73,7 +78,7 @@ static std::string_view message(const Menu& menu, const Row& row, char* buffer, 
     case ToolResult::update_cancelled: return "Download cancelled";
     case ToolResult::update_failed: return "Download failed, try again";
     case ToolResult::update_damaged: return "Download was damaged, try again";
-    case ToolResult::update_blocked: return "Couldn't replace Veyron.asi";
+    case ToolResult::update_blocked: return "Couldn't replace 2Fast.asi";
     case ToolResult::none: return row.note;
     }
     return {};

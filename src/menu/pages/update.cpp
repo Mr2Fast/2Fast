@@ -1,7 +1,7 @@
 #include "pages.hpp"
 #include "menu/menu.hpp"
 
-namespace veyron::pages {
+namespace fast::pages {
 
 PageView update_view(const Menu& menu) noexcept
 {
@@ -19,7 +19,7 @@ Row update_row(const Menu& menu, int index) noexcept
         return {.label = "Back to menu", .icon = Icon::exit, .note = "Restart the game to use the new version.",
                 .update = UpdateChoice::later};
     if (!status.known())
-        return {.label = "Veyron is up to date", .icon = Icon::blank, .kind = RowKind::info};
+        return {.label = "2Fast is up to date", .icon = Icon::blank, .kind = RowKind::info};
 
     switch (index) {
     case 0: {

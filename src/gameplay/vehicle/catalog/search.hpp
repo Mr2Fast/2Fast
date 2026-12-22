@@ -4,7 +4,7 @@
 #include <span>
 #include <string_view>
 
-namespace veyron::catalog {
+namespace fast::catalog {
 
 inline constexpr std::size_t max_query = 24;
 inline constexpr std::size_t max_results = 50;

@@ -1,7 +1,7 @@
 #include "menu/pages/pages.hpp"
 #include "menu/menu.hpp"
 
-namespace veyron::pages {
+namespace fast::pages {
 
 template <typename List>
 static int list_rows(const List& list) noexcept

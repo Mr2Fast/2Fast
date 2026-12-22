@@ -5,7 +5,7 @@
 #include <string_view>
 #include <vector>
 
-namespace veyron::update {
+namespace fast::update {
 
 struct Json {
     enum class Kind : unsigned char { null, boolean, number, string, array, object };

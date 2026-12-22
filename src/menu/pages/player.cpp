@@ -1,7 +1,7 @@
 #include "pages.hpp"
 #include "menu/menu.hpp"
 
-namespace veyron::pages {
+namespace fast::pages {
 
 static constexpr Row player_rows[] = {
     {.label = "Clear wanted & heat", .icon = Icon::star, .tool = Tool::clear_wanted,

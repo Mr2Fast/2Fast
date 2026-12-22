@@ -10,7 +10,7 @@
 #include <thread>
 #include <vector>
 
-namespace veyron::preview {
+namespace fast::preview {
 
 struct Frame {
     static constexpr unsigned width = 512;

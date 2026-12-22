@@ -1,7 +1,7 @@
 #include "pages.hpp"
 #include "menu/menu.hpp"
 
-namespace veyron::pages {
+namespace fast::pages {
 
 PageView settings_view(const Menu& menu) noexcept
 {
@@ -10,8 +10,8 @@ PageView settings_view(const Menu& menu) noexcept
 
 static Row update_link(const Menu& menu) noexcept
 {
-    Row row{.label = "Update Veyron", .icon = Icon::download, .kind = RowKind::link, .target = {PageKind::update},
-            .note = "A newer version of Veyron is out."};
+    Row row{.label = "Update 2Fast", .icon = Icon::download, .kind = RowKind::link, .target = {PageKind::update},
+            .note = "A newer version of 2Fast is out."};
     switch (menu.update.stage) {
     case update::Stage::installed:
         format(row, "Restart");
@@ -53,7 +53,7 @@ Row settings_row(const Menu& menu, int index) noexcept
                 .setting = Setting::photos, .on = menu.preferences.photos};
     case 4:
         return {.label = "Check for updates", .icon = Icon::download, .kind = RowKind::toggle,
-                .setting = Setting::updates, .note = "Looks for a new Veyron on GitHub once per session.",
+                .setting = Setting::updates, .note = "Looks for a new 2Fast on GitHub once per session.",
                 .on = menu.preferences.updates};
     default:
         return {.label = "Restore defaults", .icon = Icon::reset, .setting = Setting::reset};

@@ -15,7 +15,7 @@ static bool near(vise::Vec3 a, vise::Vec3 b)
 
 int main()
 {
-    using namespace veyron;
+    using namespace fast;
     test::World world;
     vise_host_api_v1 api{};
     api.size = sizeof(api);

@@ -9,7 +9,7 @@
 #include <string_view>
 #include <vector>
 
-namespace veyron::ui {
+namespace fast::ui {
 
 enum class Face : std::uint8_t { display, label, strong, body };
 

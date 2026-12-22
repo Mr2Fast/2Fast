@@ -3,7 +3,7 @@
 #include <array>
 #include <string_view>
 
-namespace veyron {
+namespace fast {
 
 struct Landmark {
     std::string_view name;

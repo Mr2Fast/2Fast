@@ -4,7 +4,7 @@
 #include "gameplay/vehicle/catalog/vehicles.hpp"
 #include "preview/canvas.hpp"
 
-namespace veyron::ui {
+namespace fast::ui {
 
 inline constexpr float card_gap = 12;
 inline constexpr float card_header = 44;

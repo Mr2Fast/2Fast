@@ -12,7 +12,7 @@
 #include <string_view>
 #include <utility>
 
-namespace veyron {
+namespace fast {
 
 static bool parse_value(std::string_view text, int minimum, int maximum, std::uint8_t& value)
 {
@@ -21,6 +21,28 @@ static bool parse_value(std::string_view text, int minimum, int maximum, std::ui
     const auto result = std::from_chars(text.data(), end, number);
     if (result.ec != std::errc{} || result.ptr != end ||
         number < minimum || number > maximum || number % 5 != 0)
+        return false;
+    value = static_cast<std::uint8_t>(number);
+    return true;
+}
+
+static bool parse_small(std::string_view text, std::uint8_t& value, std::uint8_t maximum)
+{
+    if (text.size() != 1 || text[0] < '0' || text[0] > '9')
+        return false;
+    const std::uint8_t number = static_cast<std::uint8_t>(text[0] - '0');
+    if (number > maximum)
+        return false;
+    value = number;
+    return true;
+}
+
+static bool parse_span(std::string_view text, std::uint8_t& value, int minimum, int maximum)
+{
+    int number = 0;
+    const auto end = text.data() + text.size();
+    const auto result = std::from_chars(text.data(), end, number);
+    if (result.ec != std::errc{} || result.ptr != end || number < minimum || number > maximum)
         return false;
     value = static_cast<std::uint8_t>(number);
     return true;
@@ -166,7 +188,7 @@ Preferences load_preferences() noexcept
         bool photos = false;
         bool updates = false;
         bool skipped = false;
-        if (!std::getline(file, line) || line != "[Veyron]")
+        if (!std::getline(file, line) || line != "[2Fast]")
             return {};
         while (std::getline(file, line)) {
             if (!line.empty() && line.back() == '\r')
@@ -199,6 +221,22 @@ Preferences load_preferences() noexcept
                 if (const auto version = update::parse_version(entry.substr(12)))
                     result.skip_update = *version;
                 skipped = true;
+            } else if (entry.starts_with("aim_on=")) {
+                parse_switch(entry.substr(7), result.aim.enabled);
+            } else if (entry.starts_with("aim_aiming=")) {
+                parse_switch(entry.substr(11), result.aim.only_aiming);
+            } else if (entry.starts_with("aim_prediction=")) {
+                parse_switch(entry.substr(15), result.aim.prediction);
+            } else if (entry.starts_with("aim_fire=")) {
+                parse_switch(entry.substr(9), result.aim.auto_fire);
+            } else if (entry.starts_with("aim_bone=")) {
+                parse_small(entry.substr(9), result.aim.bone, static_cast<std::uint8_t>(aim::bone_count - 1));
+            } else if (entry.starts_with("aim_filter=")) {
+                parse_small(entry.substr(11), result.aim.filter, static_cast<std::uint8_t>(aim::filter_count - 1));
+            } else if (entry.starts_with("aim_smooth=")) {
+                parse_span(entry.substr(11), result.aim.smooth, 0, 100);
+            } else if (entry.starts_with("aim_range=")) {
+                parse_span(entry.substr(10), result.aim.range, 5, 200);
             } else if (!entry.empty()) {
                 return {};
             }
@@ -223,7 +261,7 @@ bool save_preferences(const Preferences& preferences) noexcept
         auto temp = path;
         temp += L"." + std::to_wstring(GetCurrentProcessId()) + L".tmp";
         const auto saved = toggle_list(preferences.remember_toggles ? preferences.toggles : 0);
-        const std::string text = "[Veyron]\r\nscale=" + std::to_string(preferences.scale) +
+        const std::string text = "[2Fast]\r\nscale=" + std::to_string(preferences.scale) +
                                  "\r\nopacity=" + std::to_string(preferences.opacity) +
                                  "\r\nremember_toggles=" + (preferences.remember_toggles ? "1" : "0") +
                                  "\r\ntoggles=" + saved +
@@ -232,7 +270,15 @@ bool save_preferences(const Preferences& preferences) noexcept
                                  "\r\nrecent=" + vehicle_list(preferences.recent) +
                                  "\r\nphotos=" + (preferences.photos ? "1" : "0") +
                                  "\r\nupdates=" + (preferences.updates ? "1" : "0") +
-                                 "\r\nskip_update=" + skipped_version(preferences.skip_update) + "\r\n";
+                                 "\r\nskip_update=" + skipped_version(preferences.skip_update) +
+                                 "\r\naim_on=" + (preferences.aim.enabled ? "1" : "0") +
+                                 "\r\naim_aiming=" + (preferences.aim.only_aiming ? "1" : "0") +
+                                 "\r\naim_prediction=" + (preferences.aim.prediction ? "1" : "0") +
+                                 "\r\naim_fire=" + (preferences.aim.auto_fire ? "1" : "0") +
+                                 "\r\naim_bone=" + std::to_string(preferences.aim.bone) +
+                                 "\r\naim_filter=" + std::to_string(preferences.aim.filter) +
+                                 "\r\naim_smooth=" + std::to_string(preferences.aim.smooth) +
+                                 "\r\naim_range=" + std::to_string(preferences.aim.range) + "\r\n";
         const auto length = static_cast<DWORD>(text.size());
         HANDLE file = CreateFileW(temp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
         if (file == INVALID_HANDLE_VALUE)

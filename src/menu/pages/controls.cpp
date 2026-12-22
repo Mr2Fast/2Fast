@@ -1,7 +1,7 @@
 #include "pages.hpp"
 #include "menu/menu.hpp"
 
-namespace veyron::pages {
+namespace fast::pages {
 
 static constexpr std::string_view bindings[] = {
     "Open menu", "Navigate", "Adjust value", "Select", "Go back", "Close menu", "Pin a car"

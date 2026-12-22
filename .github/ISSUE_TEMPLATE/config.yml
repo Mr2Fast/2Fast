@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: Report a security problem
-    url: https://github.com/itzdaimy/Veyron/security/advisories/new
+    url: https://github.com/Mr2Fast/2Fast/security/advisories/new
     about: Report privately instead of opening a public issue.
   - name: Installation guide
-    url: https://github.com/itzdaimy/Veyron/blob/main/documentation/installation.md
+    url: https://github.com/Mr2Fast/2Fast/blob/main/documentation/installation.md
     about: Requirements, install, update and removal steps.

@@ -4,7 +4,7 @@
 
 #include <cmath>
 
-namespace veyron {
+namespace fast {
 
 struct Placement {
     vise::Vec3 position;

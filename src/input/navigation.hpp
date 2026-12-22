@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-namespace veyron {
+namespace fast {
 
 enum class Action { none, up, down, left, right, select, back, pin };
 enum class Prompts : std::uint8_t { keyboard, xbox, playstation, nintendo };

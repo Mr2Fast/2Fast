@@ -11,14 +11,14 @@ int main()
     for (int pass = 1; pass <= 3; ++pass) {
         int consecutive = 0;
         for (int poll = 0; poll < 50 && consecutive < 10; ++poll) {
-            const auto pad = veyron::read_gamepad();
-            if (pad.id == veyron::dualsense_id && pad.prompts == veyron::Prompts::playstation)
+            const auto pad = fast::read_gamepad();
+            if (pad.id == fast::dualsense_id && pad.prompts == fast::Prompts::playstation)
                 ++consecutive;
             else
                 consecutive = 0;
             std::this_thread::sleep_for(16ms);
         }
-        veyron::release_gamepad();
+        fast::release_gamepad();
         if (consecutive < 10) {
             std::fprintf(stderr, "No stable DualSense HID input on pass %d\n", pass);
             return 1;

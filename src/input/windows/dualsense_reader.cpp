@@ -3,7 +3,7 @@
 #include <memory>
 #include <new>
 
-namespace veyron {
+namespace fast {
 
 static HANDLE open_dualsense() noexcept
 {

@@ -4,7 +4,7 @@
 
 #include <vise_game.hpp>
 
-namespace veyron {
+namespace fast {
 
 using vise::game::NativeInvoker;
 using vise::NativeHandle;

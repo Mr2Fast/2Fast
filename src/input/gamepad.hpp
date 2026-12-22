@@ -2,7 +2,7 @@
 
 #include "navigation.hpp"
 
-namespace veyron {
+namespace fast {
 Gamepad read_gamepad() noexcept;
 void release_gamepad() noexcept;
 }

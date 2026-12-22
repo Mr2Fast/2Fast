@@ -3,7 +3,7 @@
 #include "drawing.hpp"
 #include "menu/menu.hpp"
 
-namespace veyron::ui {
+namespace fast::ui {
 
 enum class Button : std::uint8_t { select, back, pin };
 

@@ -1,12 +1,13 @@
 #pragma once
 
+#include "gameplay/aim/options.hpp"
 #include "gameplay/vehicle/garage/garage.hpp"
 #include "gameplay/vehicle/spawn/options.hpp"
 #include "update/version.hpp"
 
 #include <cstdint>
 
-namespace veyron {
+namespace fast {
 
 struct Preferences {
     std::uint8_t scale = 100;
@@ -17,6 +18,7 @@ struct Preferences {
     update::Version skip_update{};
     std::uint8_t toggles = 0;
     std::uint8_t spawn_options = default_spawn_options;
+    aim::Options aim{};
     Favorites favorites;
     Recent recent;
 

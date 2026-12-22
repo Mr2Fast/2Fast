@@ -10,7 +10,7 @@
 
 #include <memory>
 
-namespace veyron {
+namespace fast {
 
 bool drawable(const vise_draw_api_v1* draw) noexcept;
 

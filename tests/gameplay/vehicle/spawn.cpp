@@ -11,7 +11,7 @@
 
 namespace {
 
-using namespace veyron;
+using namespace fast;
 
 test::World world;
 bool resolvable = true;

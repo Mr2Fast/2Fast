@@ -1,7 +1,7 @@
 #include "menu/pages/pages.hpp"
 #include "menu/menu.hpp"
 
-namespace veyron::pages {
+namespace fast::pages {
 
 static constexpr Row vehicle_rows[] = {
     {.label = "Spawn vehicle", .icon = Icon::car, .kind = RowKind::link, .target = {PageKind::spawn},

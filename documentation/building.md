@@ -17,7 +17,7 @@ cmake --build build --config Release
 ctest --test-dir build -C Release --output-on-failure
 ```
 
-The plugin is written to `build/Release/Veyron.asi`. Veyron only builds for Windows x64, and configuring for anything else stops with an error.
+The plugin is written to `build/Release/2Fast.asi`. 2Fast only builds for Windows x64, and configuring for anything else stops with an error.
 
 ### VISE SDK
 
@@ -44,7 +44,7 @@ All tests run offline, without the game.
 | `dualsense` | DualSense USB and Bluetooth report parsing |
 | `layout` | Menu layout at 720p, 1080p, 1440p and ultrawide |
 
-The `layout` test also renders preview images such as `home.png`, `player.png` and `teleport.png` into the build folder. Shapes are approximated with GDI+, while text uses the same Oswald and Outfit rendering as the game. CI uploads them as the `menu-previews` artifact on every run.
+The `layout` test also renders preview images such as `home.png`, `player.png` and `teleport.png` into the build folder. Shapes are approximated with GDI+, while text uses Chakra Petch for titles and Inter for rows. CI uploads them as the `menu-previews` artifact on every run.
 
 With a DualSense plugged in, an optional hardware check opens and releases the controller three times:
 
@@ -61,7 +61,7 @@ To build the same zip the release workflow publishes:
 .\scripts\package.ps1 -BuildDir build
 ```
 
-The zip, a loose `Veyron.asi` and `SHA256SUMS.txt` are written to `bin/dist`. The version comes from `project(Veyron VERSION …)` in `CMakeLists.txt`.
+The zip, a loose `2Fast.asi` and `SHA256SUMS.txt` are written to `bin/dist`. The version comes from `project(2Fast VERSION …)` in `CMakeLists.txt`.
 
 ## Project layout
 
@@ -76,10 +76,10 @@ The zip, a loose `Veyron.asi` and `SHA256SUMS.txt` are written to `bin/dist`. Th
 | `src/gameplay/travel` | Teleport and landmarks |
 | `src/input` | Menu navigation and DualSense parsing |
 | `src/input/windows` | DualSense HID, SDL3 and XInput readers |
-| `src/settings` | `Veyron.ini` loading and saving |
+| `src/settings` | `2Fast.ini` loading and saving |
 | `src/platform` | Windows helpers |
 | `tests` | Offline tests, organized like `src` |
-| `assets/fonts` | Oswald and Outfit, compiled into `Veyron.asi` |
-| `assets/branding` | Logo and banner. `banner-header.jpg` is the built-in header, a 960×220 crop of `banner.png` compiled into `Veyron.asi` |
+| `assets/fonts` | Chakra Petch and Inter, compiled into `2Fast.asi` |
+| `assets/branding` | Logo and banner. `banner-header.jpg` is the built-in header, a 960×220 crop of `banner.png` compiled into `2Fast.asi` |
 | `cmake` | Build helper that embeds the fonts and header image |
 | `scripts` | Packaging and release helpers |

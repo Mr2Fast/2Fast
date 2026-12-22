@@ -6,13 +6,14 @@
 
 #include <optional>
 
-namespace veyron {
+namespace fast {
 
 class Teleport {
 public:
     ToolResult to_waypoint(vise::Host host, vise::NativeHandle ped, std::uint64_t now) noexcept;
     ToolResult to_landmark(vise::Host host, vise::NativeHandle ped, int index, std::uint64_t now) noexcept;
     ToolResult undo(vise::Host host, vise::NativeHandle ped, std::uint64_t now) noexcept;
+    ToolResult to_player(vise::Host host, vise::NativeHandle ped, int index, std::uint64_t now) noexcept;
     ToolResult update(vise::Host host, std::uint64_t now) noexcept;
     void cancel(vise::Host host) noexcept;
     bool pending() const noexcept { return target.valid(); }

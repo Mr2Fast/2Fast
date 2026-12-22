@@ -8,7 +8,7 @@
 
 int main()
 {
-    using namespace veyron;
+    using namespace fast;
     using namespace vise::natives;
     test::World world;
     vise_host_api_v1 api{};

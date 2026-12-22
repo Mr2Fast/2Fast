@@ -1,6 +1,6 @@
 #include "vehicles.hpp"
 
-namespace veyron::catalog {
+namespace fast::catalog {
 
 static constexpr Vehicle vehicle_table[] = {
     {"emerus", "Progen Emerus", 0x9132B1FA6B156C7CULL, 0},

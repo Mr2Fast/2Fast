@@ -2,7 +2,7 @@
 
 #include <algorithm>
 
-namespace veyron {
+namespace fast {
 
 void Navigator::reset() noexcept
 {

@@ -6,7 +6,7 @@
 #include <array>
 #include <cstdint>
 
-namespace veyron {
+namespace fast {
 
 template <std::size_t Capacity>
 struct VehicleList {

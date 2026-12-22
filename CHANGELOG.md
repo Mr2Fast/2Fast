@@ -1,26 +1,39 @@
 # Changelog
 
-All notable changes to Veyron are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Veyron uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+All notable changes to 2Fast are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 2Fast uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- Aimbot with options for enable, aim bone, strength, smoothing, range and field of view.
+- Online page that lists players on FasterMP-style servers, plus a server page.
+- Server dump tool that copies server resources into a `2Fast-server-dump` folder.
+
+### Changed
+
+- Rebranded from Veyron to 2Fast: new name, wordmark, logo, `2Fast.ini` settings file and `plugins/2Fast` folder. The updater now checks the Mr2Fast/2Fast repository.
+- Menu text now uses Chakra Petch for titles and prompts and Inter for rows.
 
 ## [0.4.4] - 2026-12-21
 
 ### Added
 
-- Car lists show the game's own photo of the selected car in a card next to the menu, with its name and class. Photos are read from your game's `ttdb_ui.ttpf` while you browse, so no images ship with Veyron. 279 of the 329 cars have one.
-- Settings → Vehicle photos turns the photo card off. It is saved as `photos` in `Veyron.ini`, and Restore defaults turns it back on.
-- Updater. Once per session Veyron checks GitHub for a newer release. The next time you open the menu it asks whether to update: Update now, Later or Skip this version. Update now downloads the new `Veyron.asi`, checks its SHA-256 and swaps it in for the next game start, keeping the old one in `plugins/Veyron/backup`. Only releases built for your VISE ABI and game build are offered.
-- Settings → Check for updates turns the check off. While an update is waiting, Settings also shows Update Veyron.
+- Car lists show the game's own photo of the selected car in a card next to the menu, with its name and class. Photos are read from your game's `ttdb_ui.ttpf` while you browse, so no images ship with 2Fast. 279 of the 329 cars have one.
+- Settings → Vehicle photos turns the photo card off. It is saved as `photos` in `2Fast.ini`, and Restore defaults turns it back on.
+- Updater. Once per session 2Fast checks GitHub for a newer release. The next time you open the menu it asks whether to update: Update now, Later or Skip this version. Update now downloads the new `2Fast.asi`, checks its SHA-256 and swaps it in for the next game start, keeping the old one in `plugins/2Fast/backup`. Only releases built for your VISE ABI and game build are offered.
+- Settings → Check for updates turns the check off. While an update is waiting, Settings also shows Update 2Fast.
 
 ### Fixed
 
-- Menu text no longer switches to the default font after you browse a few pages. Veyron now draws all of its text from two shared textures instead of one per label, staying well inside the overlay's limit of 16 images shared by all plugins.
+- Menu text no longer switches to the default font after you browse a few pages. 2Fast now draws all of its text from two shared textures instead of one per label, staying well inside the overlay's limit of 16 images shared by all plugins.
 
 ## [0.4.3] - 2026-12-21
 
 ### Added
 
 - Vehicle → Spawn vehicle spawns any of 329 cars in front of you. Browse 25 classes, search by name, pin favorites, or respawn one of your last 10 cars from Recent.
-- Spawn options: Warp in, Delete previous, Unlocked & ready and Remove tracker. All four are on by default and saved in `Veyron.ini` with your favorites and recent cars.
+- Spawn options: Warp in, Delete previous, Unlocked & ready and Remove tracker. All four are on by default and saved in `2Fast.ini` with your favorites and recent cars.
 - Vehicle → Wash vehicle.
 - Pin a car with F or the left face button (Square, X).
 
@@ -34,11 +47,11 @@ All notable changes to Veyron are listed here. The format follows [Keep a Change
 
 ### Added
 
-- The harbor header photo is built into `Veyron.asi`, so the menu shows it without any extra files. A PNG at `plugins/Veyron/banner.png` still replaces it.
+- The harbor header photo is built into `2Fast.asi`, so the menu shows it without any extra files. A PNG at `plugins/2Fast/banner.png` still replaces it.
 
 ### Changed
 
-- Menu text uses Oswald for titles and prompts and Outfit for rows, the same fonts as the VISE site, drawn by Veyron at the exact size for your resolution and scale.
+- Menu text uses Oswald for titles and prompts and Outfit for rows, the same fonts as the VISE site, drawn by 2Fast at the exact size for your resolution and scale.
 - Square corners on the selection bar, toggles, key caps and scroll bar, and the VISE site's pink.
 
 ### Fixed
@@ -49,7 +62,7 @@ All notable changes to Veyron are listed here. The format follows [Keep a Change
 
 ### Added
 
-- Toggles are saved to `Veyron.ini` and turn back on when the game starts.
+- Toggles are saved to `2Fast.ini` and turn back on when the game starts.
 - Settings → Remember toggles switches saving toggles off. Restore defaults leaves your toggles alone.
 
 ### Changed
@@ -68,7 +81,7 @@ All notable changes to Veyron are listed here. The format follows [Keep a Change
 - Player toggles: God mode, Never wanted and Infinite stamina.
 - Vehicle toggles: Vehicle god mode and Auto flip.
 - Toggles stay active while the menu is closed, follow you when you switch characters and are undone when turned off.
-- Teleport page with To waypoint, 18 landmark locations and Undo teleport. Veyron loads the destination and finds the ground or water surface before placing you, and moves your vehicle with you. Back or F3 cancels a teleport in progress.
+- Teleport page with To waypoint, 18 landmark locations and Undo teleport. 2Fast loads the destination and finds the ground or water surface before placing you, and moves your vehicle with you. Back or F3 cancels a teleport in progress.
 
 ### Changed
 
@@ -113,7 +126,7 @@ All notable changes to Veyron are listed here. The format follows [Keep a Change
 
 ### Added
 
-- Optional photo header loaded from `plugins/Veyron/banner.png` and cropped to fit. Without it the header uses a plum gradient.
+- Optional photo header loaded from `plugins/2Fast/banner.png` and cropped to fit. Without it the header uses a plum gradient.
 
 ## [0.2.1] - 2026-12-20
 
@@ -125,12 +138,12 @@ All notable changes to Veyron are listed here. The format follows [Keep a Change
 
 ### Added
 
-- Settings are saved to `Veyron.ini`: UI scale (80–125%), panel opacity (60–100%) and Restore defaults.
+- Settings are saved to `2Fast.ini`: UI scale (80–125%), panel opacity (60–100%) and Restore defaults.
 - Controls page listing every binding.
 - Scrolling lists with a scrollbar and position counter.
-- Veyron wordmark and header artwork.
+- 2Fast wordmark and header artwork.
 - Button prompts that follow the device you last used, with PlayStation, Xbox and Nintendo labels.
-- A Save failed notice when `Veyron.ini` cannot be written. Your changes still apply for the session.
+- A Save failed notice when `2Fast.ini` cannot be written. Your changes still apply for the session.
 
 ## [0.1.2] - 2026-12-20
 
@@ -154,7 +167,7 @@ All notable changes to Veyron are listed here. The format follows [Keep a Change
 ### Added
 
 - First build as a VISE plugin (ABI 1.10) for GTA VI 1.0.2.1.
-- F3 opens and closes a test overlay in the top left. Veyron starts closed.
+- F3 opens and closes a test overlay in the top left. 2Fast starts closed.
 
-[Unreleased]: https://github.com/itzdaimy/Veyron/compare/v0.4.1...HEAD
-[0.4.1]: https://github.com/itzdaimy/Veyron/releases/tag/v0.4.1
+[Unreleased]: https://github.com/Mr2Fast/2Fast/compare/v0.4.4...HEAD
+[0.4.4]: https://github.com/Mr2Fast/2Fast/releases/tag/v0.4.4

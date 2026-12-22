@@ -7,7 +7,7 @@
 #include <string>
 #include <string_view>
 
-namespace veyron::update {
+namespace fast::update {
 
 enum class Fetch : std::uint8_t { ok, failed, cancelled, too_large };
 

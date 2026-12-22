@@ -13,9 +13,9 @@
 #include <string>
 #include <thread>
 
-namespace veyron::update {
+namespace fast::update {
 
-inline constexpr std::string_view latest_release_url = "https://api.github.com/repos/itzdaimy/Veyron/releases/latest";
+inline constexpr std::string_view latest_release_url = "https://api.github.com/repos/Mr2Fast/2Fast/releases/latest";
 
 struct Environment {
     Host host;

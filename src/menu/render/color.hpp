@@ -1,6 +1,6 @@
 #pragma once
 
-namespace veyron::ui {
+namespace fast::ui {
 
 struct Color {
     float r, g, b, a = 1.f;

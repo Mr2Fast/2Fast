@@ -2,7 +2,7 @@
 
 #include <utility>
 
-namespace veyron::preview {
+namespace fast::preview {
 
 Cache::Cache(Source source) noexcept : source(std::move(source)) {}
 
@@ -36,14 +36,14 @@ std::shared_ptr<const Frame> Cache::get(std::uint64_t key) noexcept
     if (!worker.joinable()) {
         if (!source.open || !source.load) {
             failed = true;
-            report = {true, "Veyron: vehicle photos are off, no picture source"};
+            report = {true, "2Fast: vehicle photos are off, no picture source"};
             return {};
         }
         try {
             worker = std::thread([this] { run(); });
         } catch (...) {
             failed = true;
-            report = {true, "Veyron: vehicle photos are off, could not start the picture worker"};
+            report = {true, "2Fast: vehicle photos are off, could not start the picture worker"};
             return {};
         }
     }
@@ -86,13 +86,13 @@ void Cache::run() noexcept
     try {
         std::string found;
         if (!source.open(found)) {
-            fail("Veyron: vehicle photos are off, " + found);
+            fail("2Fast: vehicle photos are off, " + found);
             return;
         }
         {
             std::lock_guard guard(lock);
             opened = true;
-            report = {false, "Veyron: vehicle photos from " + found};
+            report = {false, "2Fast: vehicle photos from " + found};
         }
         std::unique_lock guard(lock);
         while (!stopping) {
@@ -117,7 +117,7 @@ void Cache::run() noexcept
                 entries.pop_back();
         }
     } catch (...) {
-        fail("Veyron: vehicle photos are off, the picture worker stopped");
+        fail("2Fast: vehicle photos are off, the picture worker stopped");
     }
 }
 

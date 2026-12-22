@@ -2,7 +2,7 @@
 
 ## VISE
 
-Veyron is built against the [VISE](https://github.com/letilav0/VISE) Developer SDK, whose headers are compiled into `Veyron.asi`. The teleport landmark coordinates in `src/gameplay/travel/landmarks.hpp` come from `plugins/vise-menu/src/leonida_landmarks.hpp` in VISE. The vehicle catalog in `src/gameplay/vehicle/catalog/vehicles.cpp` comes from VISE Menu's `vehicle_catalog.hpp`, and the car-to-photo table in `src/preview/store/pictures.hpp` from its `preview_data.hpp`, whose vehicle picture research credits Kerosene and afkarxyz.
+2Fast is built against the [VISE](https://github.com/letilav0/VISE) Developer SDK, whose headers are compiled into `2Fast.asi`. The teleport landmark coordinates in `src/gameplay/travel/landmarks.hpp` come from `plugins/vise-menu/src/leonida_landmarks.hpp` in VISE. The vehicle catalog in `src/gameplay/vehicle/catalog/vehicles.cpp` comes from VISE Menu's `vehicle_catalog.hpp`, and the car-to-photo table in `src/preview/store/pictures.hpp` from its `preview_data.hpp`, whose vehicle picture research credits Kerosene and afkarxyz.
 
 ```text
 MIT License
@@ -30,7 +30,7 @@ SOFTWARE.
 
 ## TTPF picture reader
 
-`src/third_party/ttpf/` is the TTPF picture reader from [Kerosene](https://github.com/ACDevkit/Kerosene), as shipped in VISE Menu, unmodified. Veyron uses it to read the vehicle photos from the game's own `ttdb_ui.ttpf`. No game images are included in Veyron. The reader contains a C++ port of [bcpack-rs](https://github.com/Ahmet-Dedeler/bcpack-rs) by Ahmet Dedeler, licensed MIT OR Apache-2.0 and used here under MIT, the rANS model tables from Microsoft's [silicon-rans](https://github.com/microsoft/silicon-rans), and Austin Appleby's public-domain MurmurHash3.
+`src/third_party/ttpf/` is the TTPF picture reader from [Kerosene](https://github.com/ACDevkit/Kerosene), as shipped in VISE Menu, unmodified. 2Fast uses it to read the vehicle photos from the game's own `ttdb_ui.ttpf`. No game images are included in 2Fast. The reader contains a C++ port of [bcpack-rs](https://github.com/Ahmet-Dedeler/bcpack-rs) by Ahmet Dedeler, licensed MIT OR Apache-2.0 and used here under MIT, the rANS model tables from Microsoft's [silicon-rans](https://github.com/microsoft/silicon-rans), and Austin Appleby's public-domain MurmurHash3.
 
 ```text
 MIT License
@@ -104,13 +104,13 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## Oswald and Outfit fonts
+## Chakra Petch and Inter fonts
 
-`Veyron.asi` embeds the Oswald and Outfit variable fonts used by the [VISE site](https://github.com/letilav0/VISE/tree/main/site), unmodified, from `assets/fonts`. Both are licensed under the SIL Open Font License 1.1.
+`2Fast.asi` embeds the Chakra Petch and Inter fonts from `assets/fonts`, unmodified. Both are licensed under the SIL Open Font License 1.1.
 
 ```text
-Copyright 2016 The Oswald Project Authors (https://github.com/googlefonts/OswaldFont)
-Copyright 2021 The Outfit Project Authors (https://github.com/Outfitio/Outfit-Fonts)
+Copyright 2018 The Chakra Petch Project Authors (https://github.com/m4rc1e/Chakra-Petch.git)
+Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

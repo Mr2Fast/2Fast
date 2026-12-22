@@ -9,7 +9,7 @@
 
 #include <algorithm>
 
-namespace veyron::ui {
+namespace fast::ui {
 
 static Gdiplus::Color rgb(float r, float g, float b) noexcept
 {

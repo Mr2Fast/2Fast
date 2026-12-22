@@ -6,7 +6,7 @@
 
 #include <array>
 
-namespace veyron {
+namespace fast {
 
 class DualSenseReader {
 public:

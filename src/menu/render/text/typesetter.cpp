@@ -7,7 +7,7 @@
 #include <string>
 #include <utility>
 
-namespace veyron::ui {
+namespace fast::ui {
 
 namespace {
 

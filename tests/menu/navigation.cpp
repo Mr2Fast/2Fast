@@ -11,7 +11,7 @@
 
 namespace {
 
-using namespace veyron;
+using namespace fast;
 
 void go(Menu& menu, int row)
 {
@@ -23,10 +23,10 @@ void go(Menu& menu, int row)
 void test_tree()
 {
     Menu menu;
-    CHECK(menu.page().kind == PageKind::home && menu.rows() == 7);
+    CHECK(menu.page().kind == PageKind::home && menu.rows() == 10);
     CHECK(menu.handle(Action::back).kind == Command::Kind::close);
     menu.handle(Action::up);
-    CHECK(menu.row() == 6 && menu.handle(Action::select).kind == Command::Kind::close);
+    CHECK(menu.row() == 9 && menu.handle(Action::select).kind == Command::Kind::close);
     menu.home();
     go(menu, 1);
     CHECK(menu.page().kind == PageKind::vehicle && menu.selected().label == "Spawn vehicle");
@@ -155,7 +155,7 @@ void test_options_and_settings()
     menu.preferences.toggles = bit(Toggle::god_mode);
     menu.preferences.scale = 120;
     menu.home();
-    go(menu, 4);
+    go(menu, 7);
     CHECK(menu.rows() == 6 && menu.preferences.photos && menu.preferences.updates);
     go(menu, 3);
     CHECK(!menu.preferences.photos && !menu.selected().on && menu.selected().setting == Setting::photos);
@@ -168,7 +168,7 @@ void test_options_and_settings()
     CHECK(menu.preferences.favorites.count == 1 && menu.preferences.recent.count == 1);
     CHECK(menu.preferences.toggles == bit(Toggle::god_mode));
     menu.home();
-    go(menu, 4);
+    go(menu, 7);
     menu.handle(Action::select);
     CHECK(menu.preferences.scale == 105);
     menu.preferences.scale = 125;
@@ -183,7 +183,7 @@ update::Status sample_update(update::Stage stage)
     update::Status status;
     status.stage = stage;
     status.latest = {0, 5, 0};
-    std::snprintf(status.title.data(), status.title.size(), "Veyron 0.5.0");
+    std::snprintf(status.title.data(), status.title.size(), "2Fast 0.5.0");
     std::snprintf(status.version.data(), status.version.size(), "0.5.0");
     std::snprintf(status.current.data(), status.current.size(), "you have 0.4.3");
     std::snprintf(status.notes.data(), status.notes.size(), "Vehicle photos next to car lists");
@@ -195,7 +195,7 @@ void test_update()
     Menu menu;
     menu.opened();
     CHECK(menu.page().kind == PageKind::home);
-    go(menu, 4);
+    go(menu, 7);
     CHECK(menu.rows() == 6);
 
     auto status = sample_update(update::Stage::available);
@@ -210,7 +210,7 @@ void test_update()
     menu.opened();
     CHECK(menu.page().kind == PageKind::home);
 
-    go(menu, 4);
+    go(menu, 7);
     const auto link = menu.selected();
     CHECK(link.kind == RowKind::link && link.target.kind == PageKind::update && link.shown_value() == "0.5.0");
     go(menu, 0);
@@ -260,7 +260,7 @@ void test_update()
     CHECK(installing.rows() == 1 && installing.row() == 0 && installing.result == ToolResult::update_installed);
     CHECK(installing.selected().update == UpdateChoice::later);
     CHECK(installing.handle(Action::select).kind == Command::Kind::none && installing.page().kind == PageKind::home);
-    go(installing, 4);
+    go(installing, 7);
     CHECK(installing.selected().shown_value() == "Restart");
 }
 
@@ -286,7 +286,7 @@ void test_tools()
     command = menu.handle(Action::select);
     CHECK(command.tool == Tool::location && command.choice == 17);
     menu.home();
-    go(menu, 5);
+    go(menu, 8);
     CHECK(menu.rows() == 7 && menu.selected().kind == RowKind::binding);
 }
 

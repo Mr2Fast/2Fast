@@ -31,7 +31,7 @@ std::string read_settings()
 
 void test_catalog()
 {
-    using namespace veyron::catalog;
+    using namespace fast::catalog;
     const auto all = vehicles();
     const auto types = classes();
     CHECK(all.size() == 329 && types.size() == 25);
@@ -56,7 +56,7 @@ void test_catalog()
 
 void test_search()
 {
-    using namespace veyron::catalog;
+    using namespace fast::catalog;
     std::array<std::uint16_t, max_results> results{};
     const auto models = [&](std::size_t count) {
         std::set<std::string_view> found;
@@ -80,7 +80,7 @@ void test_search()
 
 void test_lists()
 {
-    using namespace veyron;
+    using namespace fast;
     Recent recent;
     for (std::uint16_t i = 0; i < 12; ++i)
         recent.push_front(i);
@@ -100,13 +100,13 @@ void test_lists()
 
 void test_preferences()
 {
-    using namespace veyron;
-    std::ofstream(settings) << "[Veyron]\nscale=100\nopacity=95\nremember_toggles=1\ntoggles=\n";
+    using namespace fast;
+    std::ofstream(settings) << "[2Fast]\nscale=100\nopacity=95\nremember_toggles=1\ntoggles=\n";
     auto loaded = load_preferences();
     CHECK(loaded.spawn_options == default_spawn_options && !loaded.favorites.count && !loaded.recent.count);
     CHECK(loaded.photos);
 
-    std::ofstream(settings) << "[Veyron]\nscale=110\nopacity=80\nremember_toggles=1\ntoggles=\n"
+    std::ofstream(settings) << "[2Fast]\nscale=110\nopacity=80\nremember_toggles=1\ntoggles=\n"
                                "spawn_options=warp_in,bogus,ready\nfavorites=banshee,nope,akane,banshee\n"
                                "recent=italirsx,,emerus\nphotos=0\n";
     loaded = load_preferences();
@@ -128,11 +128,11 @@ void test_preferences()
     CHECK(save_preferences(loaded));
     CHECK(read_settings().find("updates=0\nskip_update=0.5.0\n") != std::string::npos);
     CHECK(load_preferences() == loaded);
-    std::ofstream(settings) << "[Veyron]\nscale=100\nopacity=95\nupdates=maybe\nskip_update=soon\n";
+    std::ofstream(settings) << "[2Fast]\nscale=100\nopacity=95\nupdates=maybe\nskip_update=soon\n";
     loaded = load_preferences();
     CHECK(loaded.scale == 100 && loaded.updates && loaded.skip_update.empty());
 
-    std::string long_line = "[Veyron]\nscale=100\nopacity=95\nfavorites=";
+    std::string long_line = "[2Fast]\nscale=100\nopacity=95\nfavorites=";
     for (const auto& vehicle : catalog::vehicles())
         long_line += std::string(vehicle.model) + ",";
     long_line += "\nphotos=yes\n";
@@ -144,16 +144,16 @@ void test_preferences()
 
 }
 
-namespace veyron {
+namespace fast {
 std::filesystem::path settings_path() { return settings; }
 }
 
 int main()
 {
     const auto directory = std::filesystem::temp_directory_path() /
-        ("Veyron-catalog-" + std::to_string(GetCurrentProcessId()) + "-" + std::to_string(GetTickCount64()));
+        ("2Fast-catalog-" + std::to_string(GetCurrentProcessId()) + "-" + std::to_string(GetTickCount64()));
     CHECK(std::filesystem::create_directory(directory));
-    settings = directory / "Veyron.ini";
+    settings = directory / "2Fast.ini";
     test_catalog();
     test_search();
     test_lists();

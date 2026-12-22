@@ -1,17 +1,17 @@
 name: Bug report
-description: Something in Veyron does not work as described.
+description: Something in 2Fast does not work as described.
 labels: [bug]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting. Veyron only supports offline story mode. Please check [troubleshooting](https://github.com/itzdaimy/Veyron/blob/main/documentation/troubleshooting.md) first.
+        Thanks for reporting. 2Fast only supports offline story mode. Please check [troubleshooting](https://github.com/Mr2Fast/2Fast/blob/main/documentation/troubleshooting.md) first.
 
   - type: input
-    id: veyron
+    id: fast
     attributes:
-      label: Veyron version
-      description: "Shown in `vise.log` as `Veyron: ready, v...`."
+      label: 2Fast version
+      description: "Shown in `vise.log` as `2Fast: ready, v...`."
       placeholder: 0.4.1
     validations:
       required: true
@@ -66,14 +66,14 @@ body:
     id: log
     attributes:
       label: Log lines
-      description: "Every line from `vise.log` that starts with `Veyron:`, plus any errors around them."
+      description: "Every line from `vise.log` that starts with `2Fast:`, plus any errors around them."
       render: text
 
   - type: textarea
     id: settings
     attributes:
-      label: Veyron.ini
-      description: The contents of `plugins/Veyron.ini`, if it exists.
+      label: 2Fast.ini
+      description: The contents of `plugins/2Fast.ini`, if it exists.
       render: ini
 
   - type: checkboxes

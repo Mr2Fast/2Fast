@@ -6,7 +6,7 @@
 
 #include <cstdio>
 
-namespace veyron {
+namespace fast {
 
 using vise::game::NativeInvoker;
 using vise::game::Vehicle;
@@ -95,6 +95,10 @@ ToolResult Gameplay::run(vise::Host host, Tool tool, int choice, std::uint64_t n
 {
     if (pending())
         return ToolResult::checking;
+    if (tool == Tool::dump_server) {
+        dump_report = dump::run(host);
+        return dump_report.empty ? ToolResult::dump_empty : ToolResult::dumped;
+    }
     NativeHandle ped;
     if (auto result = check_player(host, ped); result != ToolResult::none)
         return result;
@@ -108,6 +112,8 @@ ToolResult Gameplay::run(vise::Host host, Tool tool, int choice, std::uint64_t n
     case Tool::waypoint: return travel.to_waypoint(host, ped, now);
     case Tool::location: return travel.to_landmark(host, ped, choice, now);
     case Tool::undo_teleport: return travel.undo(host, ped, now);
+    case Tool::teleport_player: return travel.to_player(host, ped, choice, now);
+    case Tool::dump_server: return ToolResult::unavailable;
     }
     return ToolResult::unavailable;
 }
@@ -119,7 +125,7 @@ ToolResult Gameplay::update(vise::Host host, std::uint64_t now) noexcept
     if (!player.valid())
         return ToolResult::none;
     if (now - started >= 4000) {
-        host.log(VISE_LOG_WARN, "Veyron: heat check timed out");
+        host.log(VISE_LOG_WARN, "2Fast: heat check timed out");
         stop_heat_check();
         return ToolResult::timed_out;
     }
@@ -159,12 +165,12 @@ ToolResult Gameplay::check_wanted(vise::Host host, std::uint64_t now) noexcept
             return ToolResult::heat_unavailable;
         if (!heat.start())
             return ToolResult::heat_unavailable;
-        host.log(VISE_LOG_INFO, "Veyron: checking residual heat");
+        host.log(VISE_LOG_INFO, "2Fast: checking residual heat");
         return ToolResult::checking;
     }
     const auto changed = heat.clear();
     char summary[96];
-    std::snprintf(summary, sizeof(summary), "Veyron: heat check finished in %llu ms, records cleared %d",
+    std::snprintf(summary, sizeof(summary), "2Fast: heat check finished in %llu ms, records cleared %d",
                   now - started, changed);
     host.log(VISE_LOG_INFO, summary);
     if (changed < 0)

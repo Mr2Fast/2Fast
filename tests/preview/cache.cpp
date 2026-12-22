@@ -22,7 +22,7 @@
 
 namespace {
 
-using namespace veyron;
+using namespace fast;
 using namespace std::chrono_literals;
 
 struct Fake {

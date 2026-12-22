@@ -6,7 +6,7 @@
 
 #include <cstdint>
 
-namespace veyron::preview {
+namespace fast::preview {
 
 class Photo {
 public:

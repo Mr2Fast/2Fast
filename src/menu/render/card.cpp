@@ -2,7 +2,7 @@
 
 #include <array>
 
-namespace veyron::ui {
+namespace fast::ui {
 
 namespace {
 

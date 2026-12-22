@@ -5,7 +5,7 @@
 #include <cstring>
 #include <utility>
 
-namespace veyron::update {
+namespace fast::update {
 
 namespace {
 
@@ -53,7 +53,7 @@ void Updater::start() noexcept
     try {
         worker = std::thread([this] { run(); });
     } catch (...) {
-        logs.push_back({true, "Veyron: could not start the update check"});
+        logs.push_back({true, "2Fast: could not start the update check"});
     }
 }
 
@@ -135,7 +135,7 @@ void Updater::run() noexcept
             download();
         }
     } catch (...) {
-        log(true, "Veyron: the updater stopped after an error");
+        log(true, "2Fast: the updater stopped after an error");
     }
 }
 
@@ -147,32 +147,32 @@ void Updater::check()
     if (network->get(environment.api, release_limit, body, problem) != Fetch::ok) {
         publish(Stage::current, Problem::none, 0);
         if (!problem.empty())
-            log(true, "Veyron: update check failed, " + problem);
+            log(true, "2Fast: update check failed, " + problem);
         return;
     }
     const auto release = parse_release(body);
     if (!release) {
         publish(Stage::current, Problem::none, 0);
-        log(true, "Veyron: update check failed, the release information could not be read");
+        log(true, "2Fast: update check failed, the release information could not be read");
         return;
     }
     const auto* listing = release->find(manifest_name);
     if (!listing) {
         publish(Stage::current, Problem::none, 0);
-        log(false, "Veyron: no update available (latest release " + version_text(release->version) +
+        log(false, "2Fast: no update available (latest release " + version_text(release->version) +
                        " has no update.json)");
         return;
     }
     if (network->get(listing->url, manifest_limit, body, problem) != Fetch::ok) {
         publish(Stage::current, Problem::none, 0);
         if (!problem.empty())
-            log(true, "Veyron: update check failed, " + problem);
+            log(true, "2Fast: update check failed, " + problem);
         return;
     }
     const auto parsed = parse_manifest(body);
     if (!parsed) {
         publish(Stage::current, Problem::none, 0);
-        log(true, "Veyron: update check failed, update.json could not be read");
+        log(true, "2Fast: update check failed, update.json could not be read");
         return;
     }
 
@@ -182,16 +182,16 @@ void Updater::check()
         break;
     case Verdict::current:
         publish(Stage::current, Problem::none, 0);
-        log(false, "Veyron: up to date (" + version_text(environment.host.running) + ")");
+        log(false, "2Fast: up to date (" + version_text(environment.host.running) + ")");
         return;
     case Verdict::incompatible:
         publish(Stage::current, Problem::none, 0);
-        log(false, "Veyron: " + latest + " needs another VISE or game build, not offered");
+        log(false, "2Fast: " + latest + " needs another VISE or game build, not offered");
         return;
     case Verdict::mismatched:
     case Verdict::unsafe:
         publish(Stage::current, Problem::none, 0);
-        log(true, "Veyron: update " + latest + " was ignored, its update.json does not match the release");
+        log(true, "2Fast: update " + latest + " was ignored, its update.json does not match the release");
         return;
     }
 
@@ -201,13 +201,13 @@ void Updater::check()
         manifest = *parsed;
         asset_url = release->find(parsed->asset)->url;
         state.latest = parsed->version;
-        copy_text(state.title, "Veyron " + latest);
+        copy_text(state.title, "2Fast " + latest);
         copy_text(state.version, latest);
         copy_text(state.current, "you have " + version_text(environment.host.running));
         copy_text(state.notes, notes);
     }
     publish(Stage::available, Problem::none, 0);
-    log(false, "Veyron: update " + latest + " is available");
+    log(false, "2Fast: update " + latest + " is available");
 }
 
 void Updater::download()
@@ -233,7 +233,7 @@ void Updater::download()
     std::error_code error;
     std::filesystem::create_directories(staging, error);
     auto part = staging;
-    part /= L"Veyron-" + std::wstring(version.begin(), version.end()) + L".asi.part";
+    part /= L"2Fast-" + std::wstring(version.begin(), version.end()) + L".asi.part";
 
     std::uint8_t shown = 0;
     const Progress progress = [&](std::uint64_t received, std::uint64_t total) {
@@ -269,10 +269,10 @@ void Updater::download()
             return;
         if (fetched == Fetch::cancelled || user_cancelled) {
             publish(Stage::available, Problem::cancelled, 0);
-            log(false, "Veyron: update download cancelled");
+            log(false, "2Fast: update download cancelled");
         } else {
             publish(Stage::available, Problem::network, 0);
-            log(true, "Veyron: update download failed, " + problem);
+            log(true, "2Fast: update download failed, " + problem);
         }
         return;
     }
@@ -281,15 +281,15 @@ void Updater::download()
                   version_text(environment.host.running), problem)) {
     case Applied::ok:
         publish(Stage::installed, Problem::none, 100);
-        log(false, "Veyron: installed " + version + ", restart the game to use it");
+        log(false, "2Fast: installed " + version + ", restart the game to use it");
         return;
     case Applied::damaged:
         publish(Stage::available, Problem::damaged, 0);
-        log(true, "Veyron: update " + version + " was not installed, " + problem);
+        log(true, "2Fast: update " + version + " was not installed, " + problem);
         break;
     case Applied::failed:
         publish(Stage::available, Problem::blocked, 0);
-        log(true, "Veyron: update " + version + " was not installed, " + problem);
+        log(true, "2Fast: update " + version + " was not installed, " + problem);
         break;
     }
     std::filesystem::remove(staging, error);

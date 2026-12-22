@@ -1,6 +1,6 @@
 #include "symbols.hpp"
 
-namespace veyron::ui {
+namespace fast::ui {
 
 void chevron(const Drawing& d, float x, float y, int side, Color color) noexcept
 {

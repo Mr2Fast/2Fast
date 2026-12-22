@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-namespace veyron::update {
+namespace fast::update {
 
 namespace {
 

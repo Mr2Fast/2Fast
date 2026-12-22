@@ -5,7 +5,7 @@
 #include <cstdio>
 #include <cstdlib>
 
-using namespace veyron;
+using namespace fast;
 
 #define CHECK(expression) do { if (!(expression)) { \
     std::fprintf(stderr, "Line %d failed: %s\n", __LINE__, #expression); \
