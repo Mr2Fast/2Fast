@@ -4,6 +4,8 @@ All notable changes to 2Fast are listed here. The format follows [Keep a Changel
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-22
+
 ### Added
 
 - Works in FasterMP-style online sessions: Home shows live session status next to Online, the Online page lists the roster, ESP and the aimbot include online players, and `vise.log` announces when a session is detected.
@@ -176,5 +178,6 @@ All notable changes to 2Fast are listed here. The format follows [Keep a Changel
 - First build as a VISE plugin (ABI 1.10) for GTA VI 1.0.2.1.
 - F3 opens and closes a test overlay in the top left. 2Fast starts closed.
 
-[Unreleased]: https://github.com/Mr2Fast/2Fast/compare/v0.4.4...HEAD
+[Unreleased]: https://github.com/Mr2Fast/2Fast/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/Mr2Fast/2Fast/compare/v0.4.4...v0.5.0
 [0.4.4]: https://github.com/Mr2Fast/2Fast/releases/tag/v0.4.4
