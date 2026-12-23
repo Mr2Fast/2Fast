@@ -17,7 +17,7 @@ struct Preferences {
     bool photos = true;
     bool updates = true;
     update::Version skip_update{};
-    std::uint8_t toggles = 0;
+    std::uint16_t toggles = 0;
     std::uint8_t spawn_options = default_spawn_options;
     aim::Options aim{};
     esp::Options esp{};

@@ -56,10 +56,11 @@ static constexpr std::pair<std::string_view, Toggle> toggle_names[] = {
     {"auto_flip", Toggle::auto_flip},
     {"no_ragdoll", Toggle::no_ragdoll},
     {"infinite_ammo", Toggle::infinite_ammo},
-    {"fast_run", Toggle::fast_run}
+    {"fast_run", Toggle::fast_run},
+    {"explosive_ammo", Toggle::explosive_ammo}
 };
 
-static bool parse_toggles(std::string_view text, std::uint8_t& toggles)
+static bool parse_toggles(std::string_view text, std::uint16_t& toggles)
 {
     toggles = 0;
     while (!text.empty()) {
@@ -79,7 +80,7 @@ static bool parse_toggles(std::string_view text, std::uint8_t& toggles)
     return true;
 }
 
-static std::string toggle_list(std::uint8_t toggles)
+static std::string toggle_list(std::uint16_t toggles)
 {
     std::string list;
     for (const auto& [name, toggle] : toggle_names) {

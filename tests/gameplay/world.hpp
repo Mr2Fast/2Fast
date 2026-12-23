@@ -26,6 +26,7 @@ struct World {
     int repairs = 0, tyres = 0, health = 0, clears = 0, changes = 0, calls = 0, washes = 0;
     std::set<std::uint64_t> invincible, stamina, frozen, burst_proof, strong, dent_proof, rigid, shielded;
     bool player_god = false;
+    bool explosive = false;
     std::set<std::uint64_t> ragdoll_off, ammo_on, rate_set;
     std::optional<float> move_rate;
     int max_health = 200;
@@ -250,6 +251,10 @@ struct World {
         case PLAYER::SET_PLAYER_INVINCIBLE:
             require(count == 2 && !args[0], hash);
             player_god = args[1] != 0;
+            return VISE_OK;
+        case PLAYER::_SET_EXPLOSIVE_AMMO_CHEAT:
+            require(count == 2 && !args[0], hash);
+            explosive = args[1] != 0;
             return VISE_OK;
         case PED::SET_PED_CONFIG_FLAG:
             require(count == 4 && known && entity != vehicle && args[2] == 540, hash);

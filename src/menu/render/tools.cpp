@@ -57,7 +57,8 @@ static std::string_view message(const Menu& menu, const Row& row, char* buffer, 
     case ToolResult::dumped: return "Server files dumped";
     case ToolResult::dump_empty: return "No server resources found";
     case ToolResult::unavailable: return "Unavailable right now";
-    case ToolResult::incomplete: return "Repair incomplete";
+    case ToolResult::incomplete:
+        return row.tool == Tool::heal ? "Health restored, armour didn't take" : "Repair incomplete";
     case ToolResult::unconfirmed: return "Could not confirm the change";
     case ToolResult::spawning: return "Spawning";
     case ToolResult::spawned:

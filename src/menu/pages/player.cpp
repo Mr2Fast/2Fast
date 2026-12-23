@@ -19,7 +19,9 @@ static constexpr Row player_rows[] = {
     {.label = "Fast run", .icon = Icon::bolt, .kind = RowKind::toggle, .toggle = Toggle::fast_run,
      .note = "Move faster than normal."},
     {.label = "Infinite ammo", .icon = Icon::star, .kind = RowKind::toggle, .toggle = Toggle::infinite_ammo,
-     .note = "Shooting never spends ammo."}
+     .note = "Shooting never spends ammo."},
+    {.label = "Explosive ammo", .icon = Icon::bolt, .kind = RowKind::toggle, .toggle = Toggle::explosive_ammo,
+     .note = "Bullets detonate whatever they hit."}
 };
 
 PageView player_view(const Menu&) noexcept

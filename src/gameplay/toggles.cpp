@@ -7,14 +7,14 @@ using vise::game::NativeInvoker;
 using vise::NativeHandle;
 using namespace vise::natives;
 
-static constexpr std::uint8_t ped_toggles = bit(Toggle::god_mode) | bit(Toggle::infinite_stamina) |
-                                            bit(Toggle::no_ragdoll) | bit(Toggle::infinite_ammo) |
-                                            bit(Toggle::fast_run);
-static constexpr std::uint8_t vehicle_toggles = bit(Toggle::vehicle_god_mode) | bit(Toggle::auto_flip);
+static constexpr std::uint16_t ped_toggles = bit(Toggle::god_mode) | bit(Toggle::infinite_stamina) |
+                                             bit(Toggle::no_ragdoll) | bit(Toggle::infinite_ammo) |
+                                             bit(Toggle::fast_run);
+static constexpr std::uint16_t vehicle_toggles = bit(Toggle::vehicle_god_mode) | bit(Toggle::auto_flip);
 static constexpr std::int32_t default_max_wanted = 5;
 static constexpr float fast_run_rate = 2.0f;
 
-void Toggles::update(vise::Host host, std::uint8_t wanted, std::uint64_t now) noexcept
+void Toggles::update(vise::Host host, std::uint16_t wanted, std::uint64_t now) noexcept
 {
     if (!wanted && !active) {
         requested = 0;
@@ -34,7 +34,7 @@ void Toggles::update(vise::Host host, std::uint8_t wanted, std::uint64_t now) no
     update_vehicle(host, current, wanted, now);
 }
 
-void Toggles::update_ped(vise::Host host, NativeHandle current, std::uint8_t wanted) noexcept
+void Toggles::update_ped(vise::Host host, NativeHandle current, std::uint16_t wanted) noexcept
 {
     const NativeInvoker game(host);
     if (ped.valid() && ped != current && (active & ped_toggles)) {
@@ -80,6 +80,10 @@ void Toggles::update_ped(vise::Host host, NativeHandle current, std::uint8_t wan
     apply(Toggle::fast_run, [&](bool on) {
         return on ? game.invoke_void(PED::SET_PED_MOVE_RATE_OVERRIDE, current, fast_run_rate)
                   : game.invoke_void(PED::_CLEAR_PED_MOVE_RATE_OVERRIDE, current);
+    });
+    // Player-level cheat, not a ped toggle: it sticks to the player across ped changes.
+    apply(Toggle::explosive_ammo, [&](bool on) {
+        return vise::game::Player::local(game).set_explosive_ammo_cheat(on);
     });
 
     const auto never = bit(Toggle::never_wanted);
@@ -137,7 +141,7 @@ static bool rolled_over(NativeInvoker game, NativeHandle car) noexcept
            (std::abs(rotation->x) > tipping || std::abs(rotation->y) > tipping);
 }
 
-void Toggles::update_vehicle(vise::Host host, NativeHandle current, std::uint8_t wanted,
+void Toggles::update_vehicle(vise::Host host, NativeHandle current, std::uint16_t wanted,
                              std::uint64_t now) noexcept
 {
     const NativeInvoker game(host);

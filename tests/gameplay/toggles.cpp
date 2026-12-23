@@ -32,6 +32,7 @@ int main()
     const auto no_ragdoll = bit(Toggle::no_ragdoll);
     const auto ammo = bit(Toggle::infinite_ammo);
     const auto sprint = bit(Toggle::fast_run);
+    const auto explosive = bit(Toggle::explosive_ammo);
 
     Toggles toggles;
     toggles.update(host, 0, 0);
@@ -182,4 +183,20 @@ int main()
           !world.rate_set.contains(world.former.lo));
     CHECK(world.ragdoll_off.contains(world.player.lo) && world.ammo_on.contains(world.player.lo) &&
           world.rate_set.contains(world.player.lo));
+
+    // Explosive ammo is a player-level cheat: it must survive a ped change even
+    // while the ped-bound toggles next to it are reset and re-applied.
+    world = {};
+    toggles = {};
+    toggles.update(host, explosive | no_ragdoll, 0);
+    CHECK(world.explosive && world.ragdoll_off.contains(world.player.lo));
+    world.former = world.player;
+    world.player = {43, 0x4321};
+    toggles.update(host, explosive | no_ragdoll, 250);
+    CHECK(!world.ragdoll_off.contains(world.former.lo));
+    CHECK(world.explosive);
+    CHECK(world.ragdoll_off.contains(world.player.lo));
+    CHECK(toggles.applied() == (explosive | no_ragdoll));
+    toggles.update(host, 0, 500);
+    CHECK(!world.explosive && !toggles.applied());
 }
