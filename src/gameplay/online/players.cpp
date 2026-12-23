@@ -25,8 +25,10 @@ constexpr std::uint64_t kIsHuman = 0x566D8862467FF9E2ULL;      // PED::IS_PED_HU
 
 // FasterMP spawns each remote stand-in with the remote player's real ped model;
 // when a client cannot send one, sixm falls back to the player's own model
-// (world.rs PLAYER_MODEL_FALLBACK). Matching the local model or that fallback
-// keeps ambient traffic peds out of the list.
+// (world.rs PLAYER_MODEL_FALLBACK). Pass one of the pool scan matches the local
+// model or that fallback to keep ambient traffic peds out of the list; if that
+// finds nothing, pass two accepts every human ped so a stand-in on a model of
+// its own is never missed.
 constexpr std::uint64_t kPlayerModelFallback = 0xfbf1daed1545b75dULL;
 
 constexpr int scan_limit = 64;
@@ -108,33 +110,76 @@ void poll(vise::game::NativeInvoker game, State& state) noexcept
             unsigned seen = 0;
             if (pools::ped_guids(guids, pool_limit, seen)) {
                 state.diag_pool = static_cast<int>(seen);
-                for (unsigned i = 0; i < seen && state.count < max_players; ++i) {
-                    const vise::NativeHandle handle = guids[i];
+
+                // True when the handle is a live human ped that is not ours. On
+                // success `model` receives its model hash (0 when unreadable).
+                const auto remote_human = [&](vise::NativeHandle handle, std::uint64_t& model) noexcept {
+                    model = 0;
                     if (!handle.valid())
-                        continue;
+                        return false;
                     if (local && local->valid() && handle.lo == local->lo && handle.hi == local->hi)
-                        continue;  // our own ped is in the pool too
+                        return false;  // our own ped is in the pool too
                     if (!available(game, handle))
-                        continue;
+                        return false;
                     const auto is_ped = read_int(game, kIsAPed, handle);
                     if (!is_ped || !*is_ped)
-                        continue;
+                        return false;
                     const auto human = read_int(game, kIsHuman, handle);
                     if (!human || !*human)
-                        continue;
-                    const auto model = read_u64(game, kEntityModel, handle);
-                    const std::uint64_t model_value = model.value_or(0);
-                    if (model_value != local_model && model_value != kPlayerModelFallback)
-                        continue;
+                        return false;
+                    if (const auto m = read_u64(game, kEntityModel, handle))
+                        model = *m;
+                    return true;
+                };
+                // True when this ped is already in the snapshot, so a ped that
+                // reaches us through both an official slot and the pool is not
+                // listed twice.
+                const auto listed = [&](vise::NativeHandle handle) noexcept {
+                    for (unsigned i = 0; i < state.count; ++i)
+                        if (state.peds[i].lo == handle.lo && state.peds[i].hi == handle.hi)
+                            return true;
+                    return false;
+                };
+                const auto add = [&](vise::NativeHandle handle) noexcept {
                     const auto position = read_vec3(game, kEntityCoords, handle, true);
                     if (!position)
-                        continue;
+                        return;
                     state.indices[state.count] = 0;  // stand-ins have no official slot
                     state.positions[state.count] = {position->x, position->y, position->z};
                     state.peds[state.count] = handle;
                     state.puppets[state.count] = true;
                     ++state.count;
                     ++state.diag_puppets;
+                };
+
+                // Pass one: keep stand-ins carrying the local model or the sixm
+                // fallback model. This is the common case and keeps the ambient
+                // traffic peds out of the list.
+                unsigned strict = 0;
+                for (unsigned i = 0; i < seen && state.count < max_players; ++i) {
+                    std::uint64_t model = 0;
+                    if (!remote_human(guids[i], model))
+                        continue;
+                    if (model != local_model && model != kPlayerModelFallback)
+                        continue;
+                    if (listed(guids[i]))
+                        continue;
+                    add(guids[i]);
+                    ++strict;
+                }
+                // Pass two: FasterMP can spawn a remote stand-in with a model of
+                // the remote player's own that matches neither, so when pass one
+                // found nothing accept every remaining human ped. A possible
+                // stand-in beats a missed player.
+                if (strict == 0) {
+                    for (unsigned i = 0; i < seen && state.count < max_players; ++i) {
+                        std::uint64_t model = 0;
+                        if (!remote_human(guids[i], model))
+                            continue;
+                        if (listed(guids[i]))
+                            continue;
+                        add(guids[i]);
+                    }
                 }
             }
         }

@@ -118,6 +118,32 @@ int main()
         CHECK(state.diag_puppets == 2);
     }
 
+    // Remote stand-ins on their own models: pass one matches neither the local
+    // model nor the fallback, so pass two must still surface them.
+    world.player_model = 0x1111;
+    world.peds = {0x11, 0x22};
+    world.ped_models = {{0x11, 0xaaaa}, {0x22, 0xbbbb}};
+    online::pools::seams.walk = +[](vise::NativeHandle* out, unsigned capacity, unsigned& found) noexcept {
+        const vise::NativeHandle guids[] = {{0x11, 0}, {0x22, 0}};
+        unsigned n = 0;
+        for (unsigned i = 0; i < 2 && n < capacity; ++i)
+            out[n++] = guids[i];
+        found = 2;
+        return true;
+    };
+    {
+        online::State state;
+        const vise::game::NativeInvoker game(host);
+        online::poll(game, state);
+        CHECK(state.checked);
+        CHECK(state.fastermp);
+        CHECK(state.signed_in);
+        CHECK(state.count == 2);
+        CHECK(state.puppets[0] && state.puppets[1]);
+        CHECK(state.diag_pool == 2);
+        CHECK(state.diag_puppets == 2);
+    }
+
     online::pools::seams = online::pools::TestSeams{};
     return 0;
 }
