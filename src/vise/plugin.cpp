@@ -34,6 +34,9 @@ using fast::Command;
 using fast::Prompts;
 using fast::ToolResult;
 
+// Names for the eight rebindable keys, indexed like Preferences::keys.
+constexpr std::string_view key_action_names[] = {"open", "up", "down", "left", "right", "select", "back", "pin"};
+
 enum class Panel { closed, requested, visible };
 
 struct Session {
@@ -105,6 +108,7 @@ std::atomic<Panel> panel{Panel::closed};
 std::atomic<fast::Menu> display{};
 fast::Overlay overlay;
 std::atomic<Action> keyboard{Action::none};
+std::atomic<std::uint32_t> raw_key{0};
 std::atomic<std::uint64_t> last_frame{0};
 std::atomic<std::uint64_t> last_tick{0};
 constexpr std::uint64_t frame_timeout_ms = 500;
@@ -134,7 +138,15 @@ void VISE_CALL on_key(void*, std::uint32_t key, std::int32_t down, std::uint32_t
         return;
 
     const bool repeat = (modifiers & VISE_KEY_MOD_REPEAT) != 0;
-    if (key == VK_INSERT && !repeat) {
+    const auto& keys = session.menu.preferences.keys;
+
+    // Rebind capture: swallow the next key and let the tick thread bind it.
+    if (session.menu.capturing != 255 && panel == Panel::visible) {
+        raw_key = key;
+        return;
+    }
+
+    if (key == keys[0] && !repeat) {
         Panel expected = Panel::closed;
         if (!fast::focused() || !panel.compare_exchange_strong(expected, Panel::requested))
             panel = Panel::closed;
@@ -143,7 +155,7 @@ void VISE_CALL on_key(void*, std::uint32_t key, std::int32_t down, std::uint32_t
     if (panel != Panel::visible)
         return;
     if (typing) {
-        if (key == VK_BACK) {
+        if (key == keys[6]) {
             typed.push(repeat ? fast::erase_only : '\b');
             return;
         }
@@ -152,14 +164,20 @@ void VISE_CALL on_key(void*, std::uint32_t key, std::int32_t down, std::uint32_t
             return;
         }
     }
-    switch (key) {
-    case VK_UP: keyboard = Action::up; break;
-    case VK_DOWN: keyboard = Action::down; break;
-    case VK_LEFT: keyboard = Action::left; break;
-    case VK_RIGHT: keyboard = Action::right; break;
-    case VK_RETURN: if (!repeat) keyboard = Action::select; break;
-    case VK_BACK: if (!repeat) keyboard = Action::back; break;
-    case fast::pin_key: if (!repeat) keyboard = Action::pin; break;
+    if (key == keys[1]) {
+        keyboard = Action::up;
+    } else if (key == keys[2]) {
+        keyboard = Action::down;
+    } else if (key == keys[3]) {
+        keyboard = Action::left;
+    } else if (key == keys[4]) {
+        keyboard = Action::right;
+    } else if (key == keys[5] && !repeat) {
+        keyboard = Action::select;
+    } else if (key == keys[6] && !repeat) {
+        keyboard = Action::back;
+    } else if (key == keys[7] && !repeat) {
+        keyboard = Action::pin;
     }
 }
 
@@ -224,6 +242,22 @@ bool navigate(bool opening)
 
     typed.drain([&](char letter) { menu.type(letter); });
     const auto previous = menu.preferences;
+    if (menu.capturing != 255) {
+        const std::uint32_t captured = raw_key.exchange(0);
+        if (captured) {
+            const std::size_t slot = menu.capturing;
+            if (slot < 8) {
+                menu.preferences.keys[slot] = static_cast<std::uint8_t>(captured);
+                const auto name = fast::key_name(static_cast<std::uint8_t>(captured));
+                char message[96];
+                std::snprintf(message, sizeof(message), "2Fast: rebound %s to %.*s", key_action_names[slot].data(),
+                              static_cast<int>(name.size()), name.data());
+                session.host.log(VISE_LOG_INFO, message);
+            }
+            menu.capturing = 255;
+            menu.result = ToolResult::none;
+        }
+    }
     const auto action = key != Action::none ? key : controller;
     const auto now = fast::now_ms();
     const bool pending = session.gameplay.pending();
@@ -237,23 +271,50 @@ bool navigate(bool opening)
     case Command::Kind::none:
         break;
     case Command::Kind::close:
+        session.host.log(VISE_LOG_INFO, "2Fast: menu closing");
         keep_open = false;
         break;
-    case Command::Kind::tool:
+    case Command::Kind::tool: {
+        const auto name = fast::tool_name(command.tool);
+        char begin[48];
+        std::snprintf(begin, sizeof(begin), "2Fast: tool %.*s", static_cast<int>(name.size()), name.data());
+        session.host.log(VISE_LOG_INFO, begin);
         if (!pending) {
             menu.result = session.gameplay.run(session.host, command.tool, command.choice, now);
             if (command.tool == fast::Tool::dump_server)
                 menu.dump = session.gameplay.dump_result();
+            const auto outcome = fast::result_name(menu.result);
+            char message[96];
+            std::snprintf(message, sizeof(message), "2Fast: %.*s -> %.*s", static_cast<int>(name.size()), name.data(),
+                          static_cast<int>(outcome.size()), outcome.data());
+            session.host.log(VISE_LOG_INFO, message);
         }
         break;
-    case Command::Kind::spawn:
+    }
+    case Command::Kind::spawn: {
         menu.spawned = command.vehicle;
         menu.result = session.spawner.request(session.host, command.vehicle, menu.preferences.spawn_options, now);
+        const auto outcome = fast::result_name(menu.result);
+        char message[96];
+        std::snprintf(message, sizeof(message), "2Fast: spawn vehicle %u -> %.*s", static_cast<unsigned>(command.vehicle),
+                      static_cast<int>(outcome.size()), outcome.data());
+        session.host.log(VISE_LOG_INFO, message);
         break;
-    case Command::Kind::give:
+    }
+    case Command::Kind::give: {
+        const auto name = fast::tool_name(command.tool);
+        char begin[48];
+        std::snprintf(begin, sizeof(begin), "2Fast: give %.*s", static_cast<int>(name.size()), name.data());
+        session.host.log(VISE_LOG_INFO, begin);
         if (!session.gameplay.pending())
             menu.result = session.giver.request(session.host, command.tool, command.choice, now);
+        const auto outcome = fast::result_name(menu.result);
+        char message[96];
+        std::snprintf(message, sizeof(message), "2Fast: give %.*s -> %.*s", static_cast<int>(name.size()), name.data(),
+                      static_cast<int>(outcome.size()), outcome.data());
+        session.host.log(VISE_LOG_INFO, message);
         break;
+    }
     case Command::Kind::update:
         if (session.updater)
             session.updater->install();
@@ -272,8 +333,17 @@ bool navigate(bool opening)
     else
         menu.progress = static_cast<std::uint8_t>(session.gameplay.progress());
     typing = menu.typing();
-    if (menu.preferences != previous)
+    if (menu.preferences != previous) {
         session.save_at = now + 350;
+        if (menu.preferences.scale != previous.scale || menu.preferences.opacity != previous.opacity) {
+            char message[64];
+            std::snprintf(message, sizeof(message), "2Fast: ui scale %u opacity %u", menu.preferences.scale,
+                          menu.preferences.opacity);
+            session.host.log(VISE_LOG_INFO, message);
+        } else {
+            session.host.log(VISE_LOG_INFO, "2Fast: settings changed");
+        }
+    }
     display = menu;
     return keep_open;
 }
@@ -292,7 +362,8 @@ void update_panel()
     const bool opening = panel == Panel::requested;
     const bool car_list = !opening && menu.car_list();
     session.buttons.capture(!opening && menu.typing() ? fast::Capture::typing
-                            : car_list ? fast::Capture::car_list : fast::Capture::menu);
+                            : car_list ? fast::Capture::car_list : fast::Capture::menu,
+                            menu.preferences.keys);
     if (fast::suppress_menu_actions(session.host, car_list) != VISE_OK && !session.warned_controls) {
         session.warned_controls = true;
         session.host.log(VISE_LOG_WARN, "2Fast: some menu inputs may also trigger game actions");

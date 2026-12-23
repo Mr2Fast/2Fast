@@ -1,0 +1,12 @@
+# 2Fast live targets - every deploy copies the latest 2Fast.asi + loader into
+# each folder listed below. One path per line. '#' starts a comment.
+#
+# Wire up your runner's mods folder here. Examples of what this looks like once
+# FasterMP + a runner (vodka/larp) are installed:
+#
+#   D:\GTA6.Xbox.v1.0.2.1-CYBERLEEK\mods\plugins
+#   D:\vodka\mods
+#   C:\Users\Administrator\Documents\vodka\plugins
+#
+# Uncomment / add the real path and run deploy.ps1 - the latest build lands there
+# automatically so you can test without copying anything by hand.

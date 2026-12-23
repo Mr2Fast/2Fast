@@ -631,14 +631,14 @@ int main()
     press(VK_UP);
     press(VK_UP);
     press(VK_RETURN);
-    CHECK(screen.find("Navigate") != std::string::npos);
+    CHECK(screen.find("Move up") != std::string::npos);
     CHECK(screen.find("Open menu") != std::string::npos);
     press(VK_UP);
-    CHECK(screen.find("7  /  7") != std::string::npos);
-    CHECK(screen.find("Close menu") != std::string::npos);
+    CHECK(screen.find("8  /  8") != std::string::npos);
+    CHECK(screen.find("Pin vehicle") != std::string::npos);
     press(VK_BACK);
     press(VK_RETURN);
-    CHECK(screen.find("Navigate") != std::string::npos);
+    CHECK(screen.find("Move up") != std::string::npos);
     press(VK_BACK);
     press(VK_UP);
     press(VK_RETURN);

@@ -21,7 +21,17 @@ Row online_row(const Menu& menu, int index) noexcept
         } else if (menu.online.signed_in && menu.online.count > 0) {
             std::snprintf(status, sizeof(status), "%u player(s) online", menu.online.count);
             row.label = "Session active";
-            row.note = status;
+            if (menu.online.count == 1) {
+                // Only the local player turned up. Show the enumeration counters so
+                // it is clear whether the official slot scan or the FasterMP pool
+                // walk came up empty, instead of guessing.
+                static char why[96];
+                std::snprintf(why, sizeof(why), "%s; slots=%d pool=%d", status, menu.online.diag_valid,
+                              menu.online.diag_pool);
+                row.note = why;
+            } else {
+                row.note = status;
+            }
         } else if (menu.online.signed_in) {
             row.label = "Online";
             row.note = "Signed in, but no other players yet.";

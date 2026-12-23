@@ -4,6 +4,8 @@
 
 #include <vise_game.hpp>
 
+#include <cstdio>
+
 namespace fast {
 
 using vise::game::NativeInvoker;
@@ -74,6 +76,13 @@ ToolResult Spawner::request(vise::Host host, std::uint16_t vehicle, std::uint8_t
     placement = place_ahead(*position, *heading, driving->valid());
     existing = spawned = {};
     game.invoke_void(STREAMING::REQUEST_COLLISION_AT_COORD, placement.position);
+    {
+        char message[96];
+        std::snprintf(message, sizeof(message), "2Fast: spawning %.*s hash 0x%llX",
+                      static_cast<int>(entry->name.size()), entry->name.data(),
+                      static_cast<unsigned long long>(entry->hash));
+        host.log(VISE_LOG_INFO, message);
+    }
     phase = Phase::loading;
     started = now;
     return ToolResult::spawning;
@@ -147,6 +156,7 @@ ToolResult Spawner::fail(vise::Host host, ToolResult result) noexcept
     release_model(host);
     phase = Phase::idle;
     spawned = {};
+    host.log(VISE_LOG_WARN, "2Fast: spawn failed");
     return result;
 }
 
@@ -156,6 +166,7 @@ ToolResult Spawner::finish(vise::Host host, NativeHandle player, std::uint64_t n
     previous = spawned;
     phase = Phase::releasing;
     release_at = now + release_delay;
+    host.log(VISE_LOG_INFO, "2Fast: spawned");
     return ToolResult::spawned;
 }
 

@@ -36,6 +36,8 @@ struct Menu {
     ToolResult result = ToolResult::none;
     std::uint8_t progress = 0;
     std::uint16_t spawned = catalog::no_vehicle;
+    // Controls page rebind: 255 = not capturing, otherwise the key index being rebound.
+    std::uint8_t capturing = 255;
     Search search;
     update::Status update;
     bool update_offered = false;

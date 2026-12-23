@@ -299,7 +299,7 @@ void test_tools()
     CHECK(command.tool == Tool::location && command.choice == 17);
     menu.home();
     go(menu, 10);
-    CHECK(menu.rows() == 7 && menu.selected().kind == RowKind::binding);
+    CHECK(menu.rows() == 8 && menu.selected().kind == RowKind::binding);
 }
 
 void test_online()

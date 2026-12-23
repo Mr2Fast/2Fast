@@ -137,6 +137,34 @@ static std::string option_list(std::uint8_t options)
     return list;
 }
 
+static void parse_keys(std::string_view text, std::array<std::uint8_t, 8>& keys)
+{
+    keys = default_keys;
+    std::size_t slot = 0;
+    each_name(text, [&](std::string_view value) {
+        if (slot >= keys.size())
+            return;
+        int number = 0;
+        const auto end = value.data() + value.size();
+        const auto result = std::from_chars(value.data(), end, number, 16);
+        if (result.ec == std::errc{} && result.ptr == end && number >= 0 && number <= 255)
+            keys[slot++] = static_cast<std::uint8_t>(number);
+    });
+}
+
+static std::string key_list(const std::array<std::uint8_t, 8>& keys)
+{
+    static constexpr char hex[] = "0123456789ABCDEF";
+    std::string text;
+    for (std::size_t i = 0; i < keys.size(); ++i) {
+        if (i)
+            text += ',';
+        text += hex[keys[i] >> 4];
+        text += hex[keys[i] & 0xF];
+    }
+    return text;
+}
+
 template <typename List>
 static List parse_vehicles(std::string_view text)
 {
@@ -192,6 +220,7 @@ Preferences load_preferences() noexcept
         bool photos = false;
         bool updates = false;
         bool skipped = false;
+        bool keys = false;
         if (!std::getline(file, line) || line != "[2Fast]")
             return {};
         while (std::getline(file, line)) {
@@ -209,6 +238,9 @@ Preferences load_preferences() noexcept
             else if (entry.starts_with("spawn_options=") && !options) {
                 result.spawn_options = parse_options(entry.substr(14));
                 options = true;
+            } else if (entry.starts_with("keys=") && !keys) {
+                parse_keys(entry.substr(5), result.keys);
+                keys = true;
             } else if (entry.starts_with("favorites=") && !favorites) {
                 result.favorites = parse_vehicles<Favorites>(entry.substr(10));
                 favorites = true;
@@ -311,7 +343,8 @@ bool save_preferences(const Preferences& preferences) noexcept
                                  "\r\nesp_tags=" + (preferences.esp.tags ? "1" : "0") +
                                  "\r\nesp_distance=" + (preferences.esp.distance ? "1" : "0") +
                                  "\r\nesp_health=" + (preferences.esp.health ? "1" : "0") +
-                                 "\r\nesp_style=" + std::to_string(preferences.esp.style) + "\r\n";
+                                 "\r\nesp_style=" + std::to_string(preferences.esp.style) +
+                                 "\r\nkeys=" + key_list(preferences.keys) + "\r\n";
         const auto length = static_cast<DWORD>(text.size());
         HANDLE file = CreateFileW(temp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
         if (file == INVALID_HANDLE_VALUE)

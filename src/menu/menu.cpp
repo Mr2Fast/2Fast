@@ -37,6 +37,7 @@ void Menu::home() noexcept
 {
     navigator.reset();
     result = ToolResult::none;
+    capturing = 255;
 }
 
 void Menu::opened() noexcept
@@ -92,6 +93,11 @@ Command Menu::handle(Action action) noexcept
     case Action::none:
         return {};
     case Action::back:
+        if (capturing != 255) {
+            capturing = 255;
+            result = ToolResult::none;
+            return {};
+        }
         if (downloading())
             return {Command::Kind::cancel_update};
         result = ToolResult::none;
@@ -138,6 +144,10 @@ Command Menu::choose(const Row& row) noexcept
         return {};
     case RowKind::car:
         return {Command::Kind::spawn, Tool::none, 0, row.vehicle};
+    case RowKind::binding:
+        capturing = row.binding;
+        result = ToolResult::none;
+        return {};
     case RowKind::toggle:
         if (row.aim != aim::Field::none) {
             toggle_aim(row.aim);

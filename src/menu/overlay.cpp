@@ -61,15 +61,34 @@ Caption breadcrumb(const Menu& menu) noexcept
     return trail;
 }
 
-void binding(const Drawing& d, int row, Prompts device, float y, Color color) noexcept
+void binding(const Drawing& d, const Menu& menu, int index, float y, Color color) noexcept
 {
-    constexpr std::string_view keyboard[] = {"Insert", "Up / Down", "Left / Right", "Enter", "Backspace",
-                                             "Insert / Backspace", "F"};
-    constexpr std::string_view gamepad[] = {"Insert", "D-pad", "D-pad Left / Right"};
-    if (device != Prompts::keyboard && row >= 3)
-        face_button(d, device, row == 3 ? Button::select : row == 6 ? Button::pin : Button::back, 340, y);
-    else
-        d.text(device == Prompts::keyboard ? keyboard[row] : gamepad[row], 351, y, 17, color, VISE_TEXT_ALIGN_RIGHT);
+    if (menu.capturing == static_cast<std::uint8_t>(index)) {
+        d.text("PRESS A KEY", 351, y, 15, color, VISE_TEXT_ALIGN_RIGHT, Face::body);
+        return;
+    }
+    const auto device = menu.prompts;
+    if (device != Prompts::keyboard) {
+        if (index == 5) {
+            face_button(d, device, Button::select, 340, y);
+            return;
+        }
+        if (index == 6) {
+            face_button(d, device, Button::back, 340, y);
+            return;
+        }
+        if (index == 7) {
+            face_button(d, device, Button::pin, 340, y);
+            return;
+        }
+        if (index >= 1 && index <= 4) {
+            d.text("D-pad", 351, y, 15, color, VISE_TEXT_ALIGN_RIGHT, Face::body);
+            return;
+        }
+        d.text("Insert", 351, y, 15, color, VISE_TEXT_ALIGN_RIGHT, Face::body);
+        return;
+    }
+    d.text(key_name(menu.preferences.keys[index]), 351, y, 17, color, VISE_TEXT_ALIGN_RIGHT);
 }
 
 void row_content(const Drawing& d, const Menu& menu, const Row& row, bool selected, float y, float pulse) noexcept
@@ -82,7 +101,7 @@ void row_content(const Drawing& d, const Menu& menu, const Row& row, bool select
 
     if (row.kind == RowKind::binding) {
         d.text(row.label, 28 + inset, y, 20, color, VISE_TEXT_ALIGN_LEFT, face);
-        binding(d, row.binding, menu.prompts, y, color);
+        binding(d, menu, row.binding, y, color);
         return;
     }
     if (row.kind == RowKind::field) {
@@ -143,8 +162,8 @@ std::string_view select_label(const Row& row) noexcept
     case RowKind::car: return "SPAWN";
     case RowKind::toggle: return row.on ? "TURN OFF" : "TURN ON";
     case RowKind::field:
-    case RowKind::info:
-    case RowKind::binding: return {};
+    case RowKind::info: return {};
+    case RowKind::binding: return "REBIND";
     default: break;
     }
     switch (row.update) {

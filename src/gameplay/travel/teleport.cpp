@@ -3,6 +3,7 @@
 #include "gameplay/natives.hpp"
 
 #include <algorithm>
+#include <cstdio>
 
 namespace fast {
 
@@ -73,16 +74,28 @@ ToolResult Teleport::start(vise::Host host, NativeHandle ped, Vec3 destination, 
                            std::optional<float> heading, bool find_ground, std::uint64_t now) noexcept
 {
     const NativeInvoker game(host);
-    if (read_int(game, STREAMING::IS_PLAYER_SWITCH_IN_PROGRESS) != 0)
+    {
+        char line[128];
+        std::snprintf(line, sizeof(line), "2Fast: teleport request -> %.0f, %.0f, %.0f ground=%d",
+                      destination.x, destination.y, destination.z, find_ground ? 1 : 0);
+        host.log(VISE_LOG_INFO, line);
+    }
+    if (read_int(game, STREAMING::IS_PLAYER_SWITCH_IN_PROGRESS) != 0) {
+        host.log(VISE_LOG_WARN, "2Fast: teleport blocked, player switch in progress or unreadable");
         return ToolResult::unavailable;
+    }
     const auto car = game.try_call<NativeHandle>(PED::GET_VEHICLE_PED_IS_USING, ped, false);
-    if (!car)
+    if (!car) {
+        host.log(VISE_LOG_WARN, "2Fast: teleport blocked, no ped/vehicle handle");
         return ToolResult::unavailable;
+    }
     const auto entity = car->valid() && available(game, *car) ? *car : ped;
     const auto position = read_vec3(game, ENTITY::GET_ENTITY_COORDS, entity, true);
     const auto current_heading = read_float(game, ENTITY::GET_ENTITY_HEADING, entity);
-    if (!position || !current_heading || !vise::game::Entity(game, entity).freeze_entity_position(true))
+    if (!position || !current_heading || !vise::game::Entity(game, entity).freeze_entity_position(true)) {
+        host.log(VISE_LOG_WARN, "2Fast: teleport blocked, could not read or freeze the entity");
         return ToolResult::unavailable;
+    }
 
     target = entity;
     in_vehicle = entity != ped;
@@ -127,6 +140,7 @@ ToolResult Teleport::update(vise::Host host, std::uint64_t now) noexcept
         return ToolResult::none;
     const NativeInvoker game(host);
     if (!game.call<bool>(ENTITY::DOES_ENTITY_EXIST, target)) {
+        host.log(VISE_LOG_WARN, "2Fast: teleport target stopped existing mid-move");
         finish(host);
         return ToolResult::no_player;
     }
@@ -139,12 +153,19 @@ ToolResult Teleport::update(vise::Host host, std::uint64_t now) noexcept
                 percent = static_cast<unsigned>(std::min<std::uint64_t>(90, elapsed * 90 / ground_timeout));
                 return ToolResult::checking;
             }
+            host.log(VISE_LOG_WARN, "2Fast: teleport gave up looking for ground, using fallback");
             finish(host);
             return ToolResult::no_ground;
         }
         if (!vise::game::Entity(game, target).teleport({goal.x, goal.y, *z}, facing)) {
+            host.log(VISE_LOG_WARN, "2Fast: teleport native refused the move");
             finish(host);
             return ToolResult::unavailable;
+        }
+        {
+            char line[128];
+            std::snprintf(line, sizeof(line), "2Fast: teleport placed at %.0f, %.0f, %.0f", goal.x, goal.y, *z);
+            host.log(VISE_LOG_INFO, line);
         }
         placed = true;
         placed_at = now;
@@ -155,6 +176,7 @@ ToolResult Teleport::update(vise::Host host, std::uint64_t now) noexcept
     if (now - placed_at < settle_timeout &&
         !game.call<bool>(ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY, target))
         return ToolResult::checking;
+    host.log(VISE_LOG_INFO, "2Fast: teleport finished");
     finish(host);
     return ToolResult::teleported;
 }

@@ -19,16 +19,20 @@ struct MenuButtons {
     decltype(&blockGameInput) block_input = nullptr;
     decltype(&blockGameKey) block_key = nullptr;
 
-    void capture(Capture mode = Capture::menu) const noexcept
+    // Blocks the currently-bound menu keys so the game does not also react to
+    // them. keys is the live binding list (open, up, down, left, right, select,
+    // back, pin); the first seven are always blocked, pin only on car lists.
+    void capture(Capture mode, std::span<const std::uint8_t> keys) const noexcept
     {
         if (block_input)
             block_input(mode == Capture::typing ? VH_BLOCK_PAD_NAV | VH_BLOCK_KEYBOARD : VH_BLOCK_PAD_NAV);
         if (!block_key)
             return;
-        for (const int key : menu_keys)
-            block_key(key);
-        if (mode == Capture::car_list)
-            block_key(pin_key);
+        const std::size_t always = keys.size() < 7 ? keys.size() : 7;
+        for (std::size_t i = 0; i < always; ++i)
+            block_key(keys[i]);
+        if (mode == Capture::car_list && keys.size() > 7)
+            block_key(keys[7]);
         if (mode != Capture::typing)
             return;
         for (int key = '0'; key <= '9'; ++key)
