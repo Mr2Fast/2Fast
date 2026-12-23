@@ -462,9 +462,24 @@ vise_status_t start(vise::Host host)
 
     session.offline = !host.has_capability("target_image") && !host.has_overlay_draw() && !host.has_natives();
     if (!session.offline) {
-        if (!host.has_overlay_draw() || !host.has_keyboard() || !host.has_natives() ||
-            !api->unregister_hud || !api->unregister_key || !api->is_menu_open || !api->invoke_native) {
-            host.log(VISE_LOG_ERROR, "2Fast: live mode requires overlay_draw, keyboard, menu state and natives");
+        std::string missing;
+        const auto need = [&missing](const char* name, bool ok) {
+            if (ok)
+                return;
+            if (!missing.empty())
+                missing += ", ";
+            missing += name;
+        };
+        need("overlay_draw capability", host.has_overlay_draw());
+        need("keyboard capability", host.has_keyboard());
+        need("natives capability", host.has_natives());
+        need("unregister_hud", api->unregister_hud != nullptr);
+        need("unregister_key", api->unregister_key != nullptr);
+        need("is_menu_open", api->is_menu_open != nullptr);
+        need("invoke_native", api->invoke_native != nullptr);
+        if (!missing.empty()) {
+            const std::string text = "2Fast: live mode missing: " + missing;
+            host.log(VISE_LOG_ERROR, text.c_str());
             return VISE_ERR_NOT_SUPPORTED;
         }
 
