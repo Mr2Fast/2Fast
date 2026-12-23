@@ -14,6 +14,10 @@ public:
     ToolResult to_landmark(vise::Host host, vise::NativeHandle ped, int index, std::uint64_t now) noexcept;
     ToolResult undo(vise::Host host, vise::NativeHandle ped, std::uint64_t now) noexcept;
     ToolResult to_player(vise::Host host, vise::NativeHandle ped, int index, std::uint64_t now) noexcept;
+    // Teleports to a player whose entity handle is already known (FasterMP
+    // stand-ins have no official player slot to look up).
+    ToolResult to_player_at(vise::Host host, vise::NativeHandle ped, vise::NativeHandle target,
+                            std::uint64_t now) noexcept;
     ToolResult update(vise::Host host, std::uint64_t now) noexcept;
     void cancel(vise::Host host) noexcept;
     bool pending() const noexcept { return target.valid(); }

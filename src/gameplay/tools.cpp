@@ -112,7 +112,13 @@ ToolResult Gameplay::run(vise::Host host, Tool tool, int choice, std::uint64_t n
     case Tool::waypoint: return travel.to_waypoint(host, ped, now);
     case Tool::location: return travel.to_landmark(host, ped, choice, now);
     case Tool::undo_teleport: return travel.undo(host, ped, now);
-    case Tool::teleport_player: return travel.to_player(host, ped, choice, now);
+    case Tool::teleport_player: {
+        // FasterMP stand-ins have no official slot, so resolve the choice
+        // against the live snapshot first and fall back to the slot lookup.
+        if (online_state && choice >= 0 && static_cast<unsigned>(choice) < online_state->count)
+            return travel.to_player_at(host, ped, online_state->peds[choice], now);
+        return travel.to_player(host, ped, choice, now);
+    }
     case Tool::dump_server: return ToolResult::unavailable;
     }
     return ToolResult::unavailable;

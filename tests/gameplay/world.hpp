@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <optional>
 #include <set>
+#include <unordered_map>
 
 namespace test {
 
@@ -39,6 +40,11 @@ struct World {
     bool collision = true;
     bool online_signed = false;
     int online_slots = 0;
+    // FasterMP stand-in peds: the pool scan hands these handles to poll(), and
+    // each carries a model hash so the local-model filter can be exercised.
+    std::set<std::uint64_t> peds;
+    std::unordered_map<std::uint64_t, std::uint64_t> ped_models;
+    std::uint64_t player_model = 0;
     vise::Vec3 position{10, 20, 30};
     float heading = 1.5f;
     int moves = 0;
@@ -132,7 +138,8 @@ struct World {
                 flags.erase(entity.lo);
         };
         const bool known = entity == player || entity == vehicle || (former.valid() && entity == former) ||
-                           cars.contains(entity.lo) || (parked.valid() && entity == parked);
+                           cars.contains(entity.lo) || (parked.valid() && entity == parked) ||
+                           peds.contains(entity.lo);
         if (hash == create_native) {
             require(count == 4 && args[0] == requested, hash);
             ++creates;
@@ -162,10 +169,23 @@ struct World {
             require(count == 2 && entity.valid() && known, hash);
             if (cars.contains(entity.lo))
                 return number(!deleted.contains(entity.lo));
-            return number(entity == player || entity == former || exists);
+            return number(entity == player || entity == former || peds.contains(entity.lo) || exists);
         case ENTITY::IS_ENTITY_DEAD:
-            require(count == 2 && (entity == player || entity == vehicle), hash);
+            require(count == 2 && (entity == player || entity == vehicle || peds.contains(entity.lo)), hash);
             return number(!alive);
+        case ENTITY::IS_ENTITY_A_PED:
+            require(count == 2 && known, hash);
+            return number(entity == player || peds.contains(entity.lo));
+        case PED::IS_PED_HUMAN:
+            require(count == 2 && known, hash);
+            return number(entity == player || peds.contains(entity.lo));
+        case ENTITY::GET_ENTITY_MODEL: {
+            require(count == 2 && known, hash);
+            if (entity == player)
+                return number(player_model);
+            const auto model = ped_models.find(entity.lo);
+            return number(model != ped_models.end() ? model->second : 0ULL);
+        }
         case PED::GET_VEHICLE_PED_IS_USING:
             require(count == 3 && entity == player && args[2] == 0, hash);
             return handle(seat.valid() ? seat : in_vehicle ? vehicle : vise::NativeHandle{});

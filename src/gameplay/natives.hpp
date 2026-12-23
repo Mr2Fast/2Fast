@@ -19,6 +19,16 @@ std::optional<int> read_int(vise::game::NativeInvoker game, std::uint64_t hash, 
 }
 
 template <typename... Args>
+std::optional<std::uint64_t> read_u64(vise::game::NativeInvoker game, std::uint64_t hash, Args... args) noexcept
+{
+    vise::NativeCall call;
+    if (!(vise::game::NativeInvoker::push_arg(call, args) && ...) || !game.call_raw(hash, call) ||
+        !call.ctx.return_count)
+        return std::nullopt;
+    return call.return_u64();
+}
+
+template <typename... Args>
 std::optional<float> read_float(vise::game::NativeInvoker game, std::uint64_t hash, Args... args) noexcept
 {
     vise::NativeCall call;

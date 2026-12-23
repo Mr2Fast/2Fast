@@ -136,12 +136,15 @@ void Aimbot::update(vise::Host host, const aim::Options& options, const online::
     const bool found_closest = game.invoke_void(kClosestPed, Vec3{origin->x, origin->y, origin->z},
                                                 range, false, true, &closest, false, false, true,
                                                 false);
-    const auto consider = [&](NativeHandle handle) {
+    const auto consider = [&](NativeHandle handle, bool known_player) {
         if (count >= static_cast<int>(candidates.size()))
             return;
         if (!handle.valid() || handle == ped || !available(game, handle))
             return;
-        if (filter == aim::Filter::players && !game.call<bool>(kPedIsPlayer, handle))
+        // known_player peds came from the player list (official slot or a
+        // FasterMP stand-in already verified as human), so skip the ped-is-
+        // player probe that stand-ins would fail.
+        if (filter == aim::Filter::players && !known_player && !game.call<bool>(kPedIsPlayer, handle))
             return;
         const auto position = read_vec3(game, kEntityCoords, handle, true);
         if (!position)
@@ -194,9 +197,9 @@ void Aimbot::update(vise::Host host, const aim::Options& options, const online::
     };
 
     if (found_closest && closest.valid())
-        consider(closest);
+        consider(closest, false);
     for (unsigned i = 0; i < players.count; ++i)
-        consider(players.peds[i]);
+        consider(players.peds[i], true);
 
     if (count == 0) {
         has_target = false;

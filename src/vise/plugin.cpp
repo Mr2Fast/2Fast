@@ -55,6 +55,7 @@ struct Session {
     bool network_safe = false;
     bool online_seen = false;
     bool online_probe = false;
+    bool online_fastermp = false;
     std::uint32_t online_count = 0;
     std::unique_ptr<fast::update::Updater> updater;
 };
@@ -331,17 +332,24 @@ void VISE_CALL on_tick(void*, double)
             session.host.log(VISE_LOG_INFO,
                 "2Fast: online probe signed_online=" + std::to_string(online.diag_signed) +
                 " network_safe=" + (session.network_safe ? "1" : "0") +
+                " fastermp=" + (online.fastermp ? "1" : "0") +
                 " valid_indices=" + std::to_string(online.diag_valid) +
+                " pool_peds=" + std::to_string(online.diag_pool) +
+                " puppets=" + std::to_string(online.diag_puppets) +
                 " players=" + std::to_string(online.count));
         }
-        if (online.signed_in != session.online_seen || online.count != session.online_count) {
+        if (online.signed_in != session.online_seen || online.count != session.online_count ||
+            online.fastermp != session.online_fastermp) {
             session.online_seen = online.signed_in;
             session.online_count = online.count;
+            session.online_fastermp = online.fastermp;
             session.host.log(VISE_LOG_INFO,
                 "2Fast: online state signed=" + std::to_string(online.signed_in) +
                 " players=" + std::to_string(online.count) +
                 " signed_online=" + std::to_string(online.diag_signed) +
-                " valid_indices=" + std::to_string(online.diag_valid));
+                " valid_indices=" + std::to_string(online.diag_valid) +
+                " fastermp=" + (online.fastermp ? "1" : "0") +
+                " puppets=" + std::to_string(online.diag_puppets));
         }
         if (panel == Panel::visible)
             display = session.menu;
@@ -471,6 +479,7 @@ vise_status_t start(vise::Host host)
         if (auto result = host.register_key(on_key, nullptr, &session.key); result != VISE_OK)
             return result;
         session.menu.preferences = fast::load_preferences();
+        session.gameplay.online(&session.menu.online);
         start_updater(host, folder);
     }
     return VISE_OK;

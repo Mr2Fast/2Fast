@@ -72,7 +72,9 @@ void esp_overlay(const vise_draw_api_v1& api, vise::Host host, const esp::Option
         const float distance = std::sqrt(dx * dx + dy * dy + dz * dz);
 
         char tag[8];
-        std::snprintf(tag, sizeof(tag), "P%d", players.indices[i] + 1);
+        // Label by list position, not slot number: FasterMP stand-ins carry no
+        // slot, and the list is already sorted nearest-first.
+        std::snprintf(tag, sizeof(tag), "P%d", static_cast<int>(i) + 1);
         char metres[12];
         std::snprintf(metres, sizeof(metres), "%dm", static_cast<int>(distance));
 

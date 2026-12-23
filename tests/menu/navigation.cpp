@@ -324,13 +324,45 @@ void test_online()
     CHECK(menu.selected().kind == RowKind::action && menu.selected().tool == Tool::teleport_player);
     CHECK(menu.selected().label == "Player #3");
     CHECK(menu.selected().note == "X 120  Y -510  Z 30");
+    // Choice is the list index now, not the slot number: FasterMP stand-ins
+    // carry no slot and the tool resolves against the live snapshot.
     const auto first = menu.handle(Action::select);
-    CHECK(first.kind == Command::Kind::tool && first.tool == Tool::teleport_player && first.choice == 3);
+    CHECK(first.kind == Command::Kind::tool && first.tool == Tool::teleport_player && first.choice == 0);
 
     menu.handle(Action::down);
     CHECK(menu.selected().label == "Player #7");
     const auto second = menu.handle(Action::select);
-    CHECK(second.kind == Command::Kind::tool && second.tool == Tool::teleport_player && second.choice == 7);
+    CHECK(second.kind == Command::Kind::tool && second.tool == Tool::teleport_player && second.choice == 1);
+
+    // FasterMP stand-in rows carry no slot number and are labelled plainly.
+    Menu puppets;
+    puppets.online.checked = true;
+    puppets.online.signed_in = true;
+    puppets.online.fastermp = true;
+    puppets.online.count = 1;
+    puppets.online.puppets[0] = true;
+    puppets.online.positions[0] = std::array<float, 3>{5.f, 6.f, 7.f};
+    for (int i = 0; i < 4; ++i)
+        puppets.handle(Action::down);
+    CHECK(puppets.handle(Action::select).kind == Command::Kind::none);
+    CHECK(puppets.page().kind == PageKind::online && puppets.rows() == 2);
+    CHECK(puppets.selected().kind == RowKind::info && puppets.selected().label == "Session active");
+    puppets.handle(Action::down);
+    CHECK(puppets.selected().kind == RowKind::action && puppets.selected().tool == Tool::teleport_player);
+    CHECK(puppets.selected().label == "Player");
+    CHECK(puppets.selected().note == "X 5  Y 6  Z 7");
+    const auto third = puppets.handle(Action::select);
+    CHECK(third.kind == Command::Kind::tool && third.tool == Tool::teleport_player && third.choice == 0);
+
+    // FasterMP loaded with nobody in it yet: honest status instead of "Offline".
+    Menu waiting;
+    waiting.online.checked = true;
+    waiting.online.fastermp = true;
+    waiting.online.count = 0;
+    for (int i = 0; i < 4; ++i)
+        waiting.handle(Action::down);
+    CHECK(waiting.handle(Action::select).kind == Command::Kind::none);
+    CHECK(waiting.selected().label == "FasterMP loaded");
 }
 
 }

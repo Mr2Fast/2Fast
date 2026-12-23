@@ -82,4 +82,27 @@ int main()
     world.empty = 0;
     CHECK(gameplay.run(host, Tool::set_time, 0, 0) == ToolResult::time_set);
     CHECK(world.hour == 0 && world.minute == 0);
+
+    // FasterMP stand-ins have no official slot: the live snapshot must resolve
+    // the target, and the slot lookup must stay as the fallback. Break the slot
+    // lookup on purpose so the two paths cannot be confused.
+    world = {};
+    world.empty = PLAYER::GET_PLAYER_PED;
+    world.peds.insert(55);
+    online::State state;
+    state.checked = true;
+    state.count = 1;
+    state.puppets[0] = true;
+    state.peds[0] = vise::NativeHandle{55, 0x5500};
+    gameplay.online(&state);
+    CHECK(gameplay.run(host, Tool::teleport_player, 0, 0) == ToolResult::checking);
+    CHECK(gameplay.pending());
+    gameplay.cancel(host);
+    // Without the snapshot the same choice falls back to the slot lookup,
+    // which fails here because GET_PLAYER_PED is broken.
+    gameplay.online(nullptr);
+    CHECK(gameplay.run(host, Tool::teleport_player, 0, 0) == ToolResult::no_player);
+    gameplay.cancel(host);
+    world.empty = 0;
+    return 0;
 }

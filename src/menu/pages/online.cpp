@@ -18,16 +18,19 @@ Row online_row(const Menu& menu, int index) noexcept
         if (!menu.online.checked) {
             row.label = "Checking session";
             row.note = "Looking for a FasterMP session.";
-        } else if (!menu.online.signed_in) {
-            row.label = "Offline";
-            row.note = "No online session detected.";
-        } else if (menu.online.count == 0) {
-            row.label = "Online";
-            row.note = "Signed in, but no other players yet.";
-        } else {
+        } else if (menu.online.signed_in && menu.online.count > 0) {
             std::snprintf(status, sizeof(status), "%u player(s) online", menu.online.count);
             row.label = "Session active";
             row.note = status;
+        } else if (menu.online.signed_in) {
+            row.label = "Online";
+            row.note = "Signed in, but no other players yet.";
+        } else if (menu.online.fastermp) {
+            row.label = "FasterMP loaded";
+            row.note = "Session running, no players detected yet.";
+        } else {
+            row.label = "Offline";
+            row.note = "No online session detected.";
         }
         return row;
     }
@@ -38,12 +41,17 @@ Row online_row(const Menu& menu, int index) noexcept
     Row row{.icon = Icon::person, .kind = RowKind::action, .tool = Tool::teleport_player};
     static char label[32];
     static char coords[64];
-    std::snprintf(label, sizeof(label), "Player #%u", static_cast<unsigned>(menu.online.indices[player]));
+    if (menu.online.puppets[player])
+        std::snprintf(label, sizeof(label), "Player");
+    else
+        std::snprintf(label, sizeof(label), "Player #%u", static_cast<unsigned>(menu.online.indices[player]));
     const auto& position = menu.online.positions[player];
     std::snprintf(coords, sizeof(coords), "X %.0f  Y %.0f  Z %.0f", position[0], position[1], position[2]);
     row.label = label;
     row.note = coords;
-    row.vehicle = static_cast<std::uint16_t>(menu.online.indices[player]);
+    // The tool resolves the target from the live snapshot by list index, since
+    // FasterMP stand-ins have no official slot number to carry.
+    row.vehicle = static_cast<std::uint16_t>(player);
     return row;
 }
 

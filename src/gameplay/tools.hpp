@@ -5,6 +5,7 @@
 #include <vise.hpp>
 #include "dump/dump.hpp"
 #include "law/heat.hpp"
+#include "online/players.hpp"
 #include "result.hpp"
 #include "travel/teleport.hpp"
 
@@ -22,6 +23,10 @@ public:
         stop_heat_check();
         travel.cancel(host);
     }
+    // Hands over the live online snapshot so player tools can reach FasterMP
+    // stand-ins that have no official slot to look up. The menu owns the state
+    // and never moves it, so the pointer stays valid for the session's life.
+    void online(const fast::online::State* state) noexcept { online_state = state; }
 
 private:
     ToolResult check_wanted(vise::Host host, std::uint64_t now) noexcept;
@@ -32,6 +37,7 @@ private:
         heat.cancel();
     }
     vise::NativeHandle player{};
+    const fast::online::State* online_state = nullptr;
     HeatSearch heat;
     Teleport travel;
     dump::Report dump_report;

@@ -112,6 +112,7 @@ add_library(fast_gameplay STATIC
     src/gameplay/aim/aimbot.cpp
     src/gameplay/dump/dump.cpp
     src/gameplay/law/heat.cpp
+    src/gameplay/online/pools.cpp
     src/gameplay/online/players.cpp
     src/gameplay/toggles.cpp
     src/gameplay/tools.cpp

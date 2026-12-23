@@ -58,6 +58,17 @@ ToolResult Teleport::to_player(vise::Host host, NativeHandle ped, int index, std
     return start(host, ped, {position->x, position->y, position->z}, position->z, std::nullopt, true, now);
 }
 
+ToolResult Teleport::to_player_at(vise::Host host, NativeHandle ped, NativeHandle target, std::uint64_t now) noexcept
+{
+    const NativeInvoker game(host);
+    if (!available(game, target))
+        return ToolResult::no_player;
+    const auto position = read_vec3(game, ENTITY::GET_ENTITY_COORDS, target, true);
+    if (!position)
+        return ToolResult::no_player;
+    return start(host, ped, {position->x, position->y, position->z}, position->z, std::nullopt, true, now);
+}
+
 ToolResult Teleport::start(vise::Host host, NativeHandle ped, Vec3 destination, std::optional<float> fallback_z,
                            std::optional<float> heading, bool find_ground, std::uint64_t now) noexcept
 {
