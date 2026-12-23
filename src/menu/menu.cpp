@@ -183,6 +183,9 @@ Command Menu::choose(const Row& row) noexcept
         adjust(row, 1, true);
         return {};
     }
+    if (row.tool == Tool::give_weapon || row.tool == Tool::give_all_weapons ||
+        row.tool == Tool::give_item || row.tool == Tool::give_all_items)
+        return {Command::Kind::give, row.tool, row.vehicle};
     if (row.tool == Tool::teleport_player)
         return {Command::Kind::tool, row.tool, row.vehicle};
     if (row.tool != Tool::none)

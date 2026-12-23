@@ -48,6 +48,7 @@ fast_embed("${CMAKE_CURRENT_BINARY_DIR}/generated/images.cpp" "menu/render/image
 )
 
 add_library(fast_catalog STATIC
+    src/gameplay/loadout/catalog.cpp
     src/gameplay/vehicle/catalog/search.cpp
     src/gameplay/vehicle/catalog/vehicles.cpp
 )
@@ -81,6 +82,7 @@ add_library(fast_menu STATIC
     src/menu/pages/controls.cpp
     src/menu/pages/esp.cpp
     src/menu/pages/home.cpp
+    src/menu/pages/loadout.cpp
     src/menu/pages/pages.cpp
     src/menu/pages/player.cpp
     src/menu/pages/online.cpp
@@ -112,6 +114,7 @@ add_library(fast_gameplay STATIC
     src/gameplay/aim/aimbot.cpp
     src/gameplay/dump/dump.cpp
     src/gameplay/law/heat.cpp
+    src/gameplay/loadout/giver.cpp
     src/gameplay/online/pools.cpp
     src/gameplay/online/players.cpp
     src/gameplay/toggles.cpp
@@ -207,6 +210,10 @@ if(BUILD_TESTING)
     add_executable(spawn_tests tests/gameplay/vehicle/spawn.cpp)
     target_link_libraries(spawn_tests PRIVATE fast_gameplay)
     add_test(NAME spawn COMMAND spawn_tests)
+
+    add_executable(loadout_tests tests/gameplay/loadout.cpp)
+    target_link_libraries(loadout_tests PRIVATE fast_gameplay)
+    add_test(NAME loadout COMMAND loadout_tests)
 
     add_executable(navigation_tests tests/menu/navigation.cpp)
     target_link_libraries(navigation_tests PRIVATE fast_menu)

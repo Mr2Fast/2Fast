@@ -120,6 +120,10 @@ ToolResult Gameplay::run(vise::Host host, Tool tool, int choice, std::uint64_t n
         return travel.to_player(host, ped, choice, now);
     }
     case Tool::dump_server: return ToolResult::unavailable;
+    case Tool::give_weapon:
+    case Tool::give_all_weapons:
+    case Tool::give_item:
+    case Tool::give_all_items: return ToolResult::none;
     }
     return ToolResult::unavailable;
 }

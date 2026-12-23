@@ -165,6 +165,10 @@ std::string_view select_label(const Row& row) noexcept
     case Tool::waypoint:
     case Tool::location: return "TELEPORT";
     case Tool::undo_teleport: return "UNDO";
+    case Tool::give_weapon:
+    case Tool::give_all_weapons:
+    case Tool::give_item:
+    case Tool::give_all_items: return "GIVE";
     default: return "APPLY";
     }
 }

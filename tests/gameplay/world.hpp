@@ -9,6 +9,7 @@
 #include <optional>
 #include <set>
 #include <unordered_map>
+#include <unordered_set>
 
 namespace test {
 
@@ -67,6 +68,12 @@ struct World {
     vise::Vec3 created_at{};
     float created_heading = 0;
     std::set<std::uint64_t> cars, missions, deleted, unlocked, keyless, engines;
+    // Loadout: what the ped owns, its inventory id, and give-call controls.
+    std::unordered_set<std::uint64_t> invalid_weapons;
+    std::unordered_map<std::uint64_t, int> weapons, items;
+    int inventory = 1;
+    int weapon_gives = 0, item_gives = 0;
+    int weapon_give_polls = 0, item_give_polls = 0;
 
     static void require(bool valid, std::uint64_t hash)
     {
@@ -403,6 +410,41 @@ struct World {
             require(count == 3 && entity == vehicle && args[2] == 0, hash);
             ++washes;
             return VISE_OK;
+        case WEAPON::IS_WEAPON_VALID:
+            require(count == 1, hash);
+            return number(!invalid_weapons.contains(args[0]));
+        case WEAPON::GIVE_LOADOUT_TO_PED:
+            require(count == 6 && entity == player && args[2] && args[3] <= 1 && args[4] <= 1 && args[5] <= 1,
+                    hash);
+            ++weapon_gives;
+            if (weapon_give_polls > 0) {
+                --weapon_give_polls;
+                return VISE_OK;
+            }
+            ++weapons[args[2]];
+            return VISE_OK;
+        case WEAPON::HAS_PED_GOT_WEAPON:
+            // The ped handle takes two argument slots, so the call is 5 wide.
+            require(count == 5 && entity == player && args[2] && !args[3] && !args[4], hash);
+            return number(weapons.contains(args[2]));
+        case WEAPON::_GIVE_WEAPON_TO_PED_WITH_OPTIONS:
+            // Layout 2 carries the key in a third slot, making the call 12 wide.
+            require(entity == player && (count == 11 || count == 12) && (args[2] || args[3]) &&
+                        args[count - 1] <= 1,
+                    hash);
+            ++item_gives;
+            if (item_give_polls > 0) {
+                --item_give_polls;
+                return VISE_OK;
+            }
+            ++items[count == 12 ? args[3] : args[2]];
+            return VISE_OK;
+        case INVENTORY::_INVENTORY_GET_INVENTORY_ID_FROM_PED:
+            require(count == 2 && entity == player, hash);
+            return number(static_cast<std::uint64_t>(inventory));
+        case INVENTORY::_INVENTORY_GET_ITEM_QUANTITY_WITH_ITEMID:
+            require(count == 3 && args[0] == static_cast<std::uint64_t>(inventory) && !args[2], hash);
+            return number(items.contains(args[1]) ? 1 : 0);
         default:
             require(false, hash);
             return VISE_ERR_UNAVAILABLE;

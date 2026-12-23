@@ -1,0 +1,229 @@
+#include "giver.hpp"
+#include "gameplay/natives.hpp"
+
+#include <vise_game.hpp>
+
+namespace fast::loadout {
+
+using vise::game::NativeInvoker;
+using namespace vise::natives;
+
+ToolResult Giver::finish(ToolResult result) noexcept
+{
+    phase = Phase::idle;
+    length = 0;
+    head = 0;
+    granted = 0;
+    failed = 0;
+    tries = 0;
+    started = 0;
+    next_at = 0;
+    return result;
+}
+
+unsigned Giver::progress() const noexcept
+{
+    switch (phase) {
+    case Phase::granting: return length ? static_cast<unsigned>(head) * 80 / length : 0;
+    case Phase::verifying: return 90;
+    default: return 0;
+    }
+}
+
+bool Giver::give(vise::Host host, const Pending& pending) noexcept
+{
+    const NativeInvoker game(host);
+    const auto player = vise::game::Player::local(game).ped_handle();
+    if (!available(game, player))
+        return false;
+    if (kind == Kind::weapon) {
+        const auto* entry = catalog::weapon(pending.entry);
+        if (!entry)
+            return false;
+        switch (layout) {
+        case 1:
+            return game.invoke_void(WEAPON::GIVE_LOADOUT_TO_PED, player, entry->hash, std::uint32_t{0},
+                                    std::uint32_t{0}, std::int32_t{1});
+        case 2:
+            return game.invoke_void(WEAPON::GIVE_LOADOUT_TO_PED, player, entry->hash, std::uint32_t{0},
+                                    std::uint32_t{1}, std::int32_t{0});
+        default:
+            return game.invoke_void(WEAPON::GIVE_LOADOUT_TO_PED, player, entry->hash, std::uint32_t{0},
+                                    std::uint32_t{0}, std::int32_t{0});
+        }
+    }
+    const auto* entry = catalog::item(pending.entry);
+    if (!entry)
+        return false;
+    switch (layout) {
+    case 1:
+        return game.invoke_void(WEAPON::_GIVE_WEAPON_TO_PED_WITH_OPTIONS, player, entry->hash, std::uint32_t{0},
+                                std::uint32_t{0}, std::uint32_t{0}, std::uint32_t{0}, std::uint32_t{0},
+                                std::uint32_t{0}, std::uint32_t{0}, std::int32_t{0});
+    case 2:
+        return game.invoke_void(WEAPON::_GIVE_WEAPON_TO_PED_WITH_OPTIONS, player, std::uint32_t{0}, entry->hash,
+                                std::uint32_t{0}, std::uint32_t{0}, std::uint32_t{0}, std::uint32_t{0},
+                                std::uint32_t{0}, std::uint32_t{0}, std::int32_t{1});
+    default:
+        return game.invoke_void(WEAPON::_GIVE_WEAPON_TO_PED_WITH_OPTIONS, player, entry->hash, std::uint32_t{0},
+                                std::uint32_t{0}, std::uint32_t{0}, std::uint32_t{0}, std::uint32_t{0},
+                                std::uint32_t{0}, std::uint32_t{0}, std::int32_t{1});
+    }
+}
+
+bool Giver::confirmed(vise::Host host, const Pending& pending) noexcept
+{
+    const NativeInvoker game(host);
+    const auto player = vise::game::Player::local(game).ped_handle();
+    if (!available(game, player))
+        return false;
+    if (kind == Kind::weapon) {
+        const auto* entry = catalog::weapon(pending.entry);
+        if (!entry)
+            return false;
+        const auto has = game.try_call<bool>(WEAPON::HAS_PED_GOT_WEAPON, player, entry->hash, std::int32_t{0}, false);
+        return has.has_value() && *has;
+    }
+    const auto* entry = catalog::item(pending.entry);
+    if (!entry)
+        return false;
+    const auto inv = game.try_call<std::int32_t>(INVENTORY::_INVENTORY_GET_INVENTORY_ID_FROM_PED, player);
+    if (!inv || *inv <= 0)
+        return false;
+    const auto count =
+        game.try_call<std::int32_t>(INVENTORY::_INVENTORY_GET_ITEM_QUANTITY_WITH_ITEMID, *inv, entry->hash, false);
+    return count.has_value() && *count > 0;
+}
+
+ToolResult Giver::request(vise::Host host, Tool tool, int index, std::uint64_t now) noexcept
+{
+    if (busy())
+        return ToolResult::giving;
+
+    const NativeInvoker game(host);
+    const auto player = vise::game::Player::local(game).ped_handle();
+    if (!available(game, player))
+        return ToolResult::no_player;
+
+    const bool items = tool == Tool::give_item || tool == Tool::give_all_items;
+    const bool batch = tool == Tool::give_all_weapons || tool == Tool::give_all_items;
+    kind = items ? Kind::item : Kind::weapon;
+
+    std::uint16_t first = 0;
+    std::uint16_t count = 0;
+    if (items) {
+        const auto groups = catalog::item_groups();
+        if (batch) {
+            if (index < 0 || static_cast<std::size_t>(index) >= groups.size())
+                return ToolResult::give_failed;
+            first = groups[index].first;
+            count = groups[index].count;
+        } else {
+            if (!catalog::item(static_cast<std::uint16_t>(index)))
+                return ToolResult::give_failed;
+            first = static_cast<std::uint16_t>(index);
+            count = 1;
+        }
+        layout = item_layout;
+    } else {
+        const auto groups = catalog::weapon_groups();
+        if (batch) {
+            if (index < 0 || static_cast<std::size_t>(index) >= groups.size())
+                return ToolResult::give_failed;
+            first = groups[index].first;
+            count = groups[index].count;
+        } else {
+            if (!catalog::weapon(static_cast<std::uint16_t>(index)))
+                return ToolResult::give_failed;
+            first = static_cast<std::uint16_t>(index);
+            count = 1;
+        }
+        layout = weapon_layout;
+    }
+
+    length = 0;
+    head = 0;
+    granted = 0;
+    failed = 0;
+    tries = 0;
+    for (std::uint16_t offset = 0; offset < count && length < static_cast<std::uint8_t>(max_pending); ++offset) {
+        const std::uint16_t entry = static_cast<std::uint16_t>(first + offset);
+        if (!items) {
+            const auto* weapon = catalog::weapon(entry);
+            if (!weapon)
+                continue;
+            const auto valid = game.try_call<bool>(WEAPON::IS_WEAPON_VALID, weapon->hash);
+            if (!valid || !*valid)
+                continue;
+        }
+        queue[length] = Pending{entry, false};
+        ++length;
+    }
+    if (!length)
+        return ToolResult::give_failed;
+
+    phase = Phase::granting;
+    started = now;
+    next_at = now;
+    return ToolResult::giving;
+}
+
+ToolResult Giver::update(vise::Host host, std::uint64_t now) noexcept
+{
+    if (phase == Phase::idle)
+        return ToolResult::none;
+    if (phase == Phase::granting) {
+        if (now < next_at)
+            return ToolResult::none;
+        while (head < length && now >= next_at) {
+            if (give(host, queue[head]))
+                ++granted;
+            else
+                ++failed;
+            ++head;
+            next_at = now + stagger;
+        }
+        if (head >= length) {
+            if (!granted && failed)
+                return finish(ToolResult::unavailable);
+            phase = Phase::verifying;
+            started = now;
+        }
+        return ToolResult::none;
+    }
+    if (now < started + verify_delay)
+        return ToolResult::none;
+
+    int confirmed_count = 0;
+    for (std::uint8_t index = 0; index < length; ++index) {
+        queue[index].confirmed = confirmed(host, queue[index]);
+        if (queue[index].confirmed)
+            ++confirmed_count;
+    }
+    if (confirmed_count == static_cast<int>(length)) {
+        if (kind == Kind::weapon)
+            weapon_layout = layout;
+        else
+            item_layout = layout;
+        return finish(ToolResult::given);
+    }
+    if (tries + 1 < layouts) {
+        ++tries;
+        layout = static_cast<std::uint8_t>((layout + 1) % layouts);
+        std::uint8_t keep = 0;
+        for (std::uint8_t index = 0; index < length; ++index) {
+            if (!queue[index].confirmed)
+                queue[keep++] = queue[index];
+        }
+        length = keep;
+        head = 0;
+        granted = 0;
+        failed = 0;
+        phase = Phase::granting;
+        next_at = now;
+        return ToolResult::none;
+    }
+    return finish(confirmed_count > 0 ? ToolResult::unconfirmed : ToolResult::give_failed);
+}
+
+}

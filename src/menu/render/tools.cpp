@@ -25,6 +25,7 @@ static bool success(ToolResult result) noexcept
     case ToolResult::pinned:
     case ToolResult::unpinned:
     case ToolResult::update_installed:
+    case ToolResult::given:
         return true;
     default:
         return false;
@@ -69,6 +70,9 @@ static std::string_view message(const Menu& menu, const Row& row, char* buffer, 
     case ToolResult::spawn_failed: return "Spawn failed";
     case ToolResult::lost_track: return "Spawned, but lost track of it";
     case ToolResult::spawn_unavailable: return "Needs VISE vehicle spawning";
+    case ToolResult::giving: return "Giving";
+    case ToolResult::given: return "Given";
+    case ToolResult::give_failed: return "Give failed";
     case ToolResult::needs_keyboard: return "Search needs a keyboard";
     case ToolResult::pinned: return "Pinned to favorites";
     case ToolResult::unpinned: return "Removed from favorites";
@@ -89,7 +93,7 @@ void tool_note(const Drawing& d, const Menu& menu, const Row& row, float y) noex
     char buffer[64];
     const auto text = message(menu, row, buffer, sizeof(buffer));
     const bool waiting = menu.result == ToolResult::checking || menu.result == ToolResult::spawning ||
-                         menu.result == ToolResult::downloading;
+                         menu.result == ToolResult::giving || menu.result == ToolResult::downloading;
     if (menu.result == ToolResult::none || waiting) {
         d.text(text, 22, y, 16, muted, VISE_TEXT_ALIGN_LEFT, Face::body);
         if (waiting) {

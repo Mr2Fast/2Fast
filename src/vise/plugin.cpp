@@ -1,5 +1,6 @@
 #include "controls.hpp"
 #include "gameplay/aim/aimbot.hpp"
+#include "gameplay/loadout/giver.hpp"
 #include "gameplay/toggles.hpp"
 #include "gameplay/tools.hpp"
 #include "gameplay/online/players.hpp"
@@ -45,6 +46,7 @@ struct Session {
     fast::Toggles toggles;
     fast::Aimbot aimbot;
     fast::Spawner spawner;
+    fast::loadout::Giver giver;
     fast::Navigation navigation;
     fast::MenuButtons buttons;
     bool warned_controls = false;
@@ -248,6 +250,10 @@ bool navigate(bool opening)
         menu.spawned = command.vehicle;
         menu.result = session.spawner.request(session.host, command.vehicle, menu.preferences.spawn_options, now);
         break;
+    case Command::Kind::give:
+        if (!session.gameplay.pending())
+            menu.result = session.giver.request(session.host, command.tool, command.choice, now);
+        break;
     case Command::Kind::update:
         if (session.updater)
             session.updater->install();
@@ -259,6 +265,8 @@ bool navigate(bool opening)
     }
     if (menu.result == ToolResult::spawning)
         menu.progress = static_cast<std::uint8_t>(session.spawner.progress());
+    else if (menu.result == ToolResult::giving)
+        menu.progress = static_cast<std::uint8_t>(session.giver.progress());
     else if (menu.result == ToolResult::downloading)
         menu.progress = menu.update.progress;
     else
@@ -376,6 +384,18 @@ void VISE_CALL on_tick(void*, double)
         display = menu;
     } else if (session.menu.result == ToolResult::spawning) {
         session.menu.progress = static_cast<std::uint8_t>(session.spawner.progress());
+        display = session.menu;
+    }
+    if (session.giver.busy()) {
+        const auto give = session.giver.update(session.host, fast::now_ms());
+        if (give != ToolResult::none) {
+            auto& menu = session.menu;
+            menu.result = give;
+            menu.progress = 0;
+            display = menu;
+        }
+    } else if (session.menu.result == ToolResult::giving) {
+        session.menu.progress = static_cast<std::uint8_t>(session.giver.progress());
         display = session.menu;
     }
     session.toggles.update(session.host, session.menu.preferences.toggles, fast::now_ms());

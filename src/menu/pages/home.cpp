@@ -8,6 +8,7 @@ namespace fast::pages {
 static constexpr Row categories[] = {
     {.label = "Player", .icon = Icon::person, .kind = RowKind::link, .target = {PageKind::player}},
     {.label = "Vehicle", .icon = Icon::car, .kind = RowKind::link, .target = {PageKind::vehicle}},
+    {.label = "Loadout", .icon = Icon::shield, .kind = RowKind::link, .target = {PageKind::loadout}},
     {.label = "Teleport", .icon = Icon::pin, .kind = RowKind::link, .target = {PageKind::teleport}},
     {.label = "World", .icon = Icon::globe, .kind = RowKind::link, .target = {PageKind::world}},
     {.label = "Online", .icon = Icon::person, .kind = RowKind::link, .target = {PageKind::online}},

@@ -25,6 +25,11 @@ PageView view(const Menu& menu, PageId page) noexcept
     case PageKind::settings: return settings_view(menu);
     case PageKind::controls: return controls_view(menu);
     case PageKind::update: return update_view(menu);
+    case PageKind::loadout: return loadout_view(menu);
+    case PageKind::weapon_groups: return weapon_groups_view(menu);
+    case PageKind::weapon_list: return weapon_list_view(menu, page.argument);
+    case PageKind::item_groups: return item_groups_view(menu);
+    case PageKind::item_list: return item_list_view(menu, page.argument);
     }
     return {};
 }
@@ -53,6 +58,11 @@ Row row(const Menu& menu, PageId page, int index) noexcept
     case PageKind::settings: return settings_row(menu, index);
     case PageKind::controls: return controls_row(menu, index);
     case PageKind::update: return update_row(menu, index);
+    case PageKind::loadout: return loadout_row(menu, index);
+    case PageKind::weapon_groups: return weapon_groups_row(menu, index);
+    case PageKind::weapon_list: return weapon_list_row(menu, page.argument, index);
+    case PageKind::item_groups: return item_groups_row(menu, index);
+    case PageKind::item_list: return item_list_row(menu, page.argument, index);
     }
     return {};
 }

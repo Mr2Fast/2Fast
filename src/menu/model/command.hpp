@@ -8,7 +8,7 @@
 namespace fast {
 
 struct Command {
-    enum class Kind : std::uint8_t { none, close, tool, spawn, update, cancel_update };
+    enum class Kind : std::uint8_t { none, close, tool, spawn, give, update, cancel_update };
 
     Kind kind = Kind::none;
     Tool tool = Tool::none;

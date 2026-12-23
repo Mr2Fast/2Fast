@@ -57,6 +57,16 @@ PageView controls_view(const Menu& menu) noexcept;
 Row controls_row(const Menu& menu, int index) noexcept;
 PageView update_view(const Menu& menu) noexcept;
 Row update_row(const Menu& menu, int index) noexcept;
+PageView loadout_view(const Menu& menu) noexcept;
+Row loadout_row(const Menu& menu, int index) noexcept;
+PageView weapon_groups_view(const Menu& menu) noexcept;
+Row weapon_groups_row(const Menu& menu, int index) noexcept;
+PageView weapon_list_view(const Menu& menu, int group) noexcept;
+Row weapon_list_row(const Menu& menu, int group, int index) noexcept;
+PageView item_groups_view(const Menu& menu) noexcept;
+Row item_groups_row(const Menu& menu, int index) noexcept;
+PageView item_list_view(const Menu& menu, int group) noexcept;
+Row item_list_row(const Menu& menu, int group, int index) noexcept;
 
 Row car_row(const Menu& menu, std::uint16_t vehicle) noexcept;
 

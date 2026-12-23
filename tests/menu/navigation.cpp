@@ -23,17 +23,17 @@ void go(Menu& menu, int row)
 void test_tree()
 {
     Menu menu;
-    CHECK(menu.page().kind == PageKind::home && menu.rows() == 11);
+    CHECK(menu.page().kind == PageKind::home && menu.rows() == 12);
     CHECK(menu.handle(Action::back).kind == Command::Kind::close);
     menu.handle(Action::up);
-    CHECK(menu.row() == 10 && menu.handle(Action::select).kind == Command::Kind::close);
+    CHECK(menu.row() == 11 && menu.handle(Action::select).kind == Command::Kind::close);
     menu.home();
-    go(menu, 6);
+    go(menu, 7);
     CHECK(menu.page().kind == PageKind::esp && menu.rows() == 6 && menu.selected().label == "Esp");
     menu.handle(Action::select);
     CHECK(menu.preferences.esp.enabled);
     menu.handle(Action::back);
-    go(menu, 5);
+    go(menu, 6);
     CHECK(menu.page().kind == PageKind::aim && menu.rows() == 11);
     go(menu, 8);
     CHECK(menu.preferences.aim.priority == 1);
@@ -167,7 +167,7 @@ void test_options_and_settings()
     menu.preferences.toggles = bit(Toggle::god_mode);
     menu.preferences.scale = 120;
     menu.home();
-    go(menu, 8);
+    go(menu, 9);
     CHECK(menu.rows() == 6 && menu.preferences.photos && menu.preferences.updates);
     go(menu, 3);
     CHECK(!menu.preferences.photos && !menu.selected().on && menu.selected().setting == Setting::photos);
@@ -180,7 +180,7 @@ void test_options_and_settings()
     CHECK(menu.preferences.favorites.count == 1 && menu.preferences.recent.count == 1);
     CHECK(menu.preferences.toggles == bit(Toggle::god_mode));
     menu.home();
-    go(menu, 8);
+    go(menu, 9);
     menu.handle(Action::select);
     CHECK(menu.preferences.scale == 105);
     menu.preferences.scale = 125;
@@ -207,7 +207,7 @@ void test_update()
     Menu menu;
     menu.opened();
     CHECK(menu.page().kind == PageKind::home);
-    go(menu, 8);
+    go(menu, 9);
     CHECK(menu.rows() == 6);
 
     auto status = sample_update(update::Stage::available);
@@ -222,7 +222,7 @@ void test_update()
     menu.opened();
     CHECK(menu.page().kind == PageKind::home);
 
-    go(menu, 8);
+    go(menu, 9);
     const auto link = menu.selected();
     CHECK(link.kind == RowKind::link && link.target.kind == PageKind::update && link.shown_value() == "0.5.0");
     go(menu, 0);
@@ -272,7 +272,7 @@ void test_update()
     CHECK(installing.rows() == 1 && installing.row() == 0 && installing.result == ToolResult::update_installed);
     CHECK(installing.selected().update == UpdateChoice::later);
     CHECK(installing.handle(Action::select).kind == Command::Kind::none && installing.page().kind == PageKind::home);
-    go(installing, 8);
+    go(installing, 9);
     CHECK(installing.selected().shown_value() == "Restart");
 }
 
@@ -287,18 +287,18 @@ void test_tools()
     command = menu.handle(Action::select);
     CHECK(command.kind == Command::Kind::tool && command.tool == Tool::wash);
     menu.handle(Action::back);
-    go(menu, 3);
+    go(menu, 4);
     menu.handle(Action::left);
     command = menu.handle(Action::select);
     CHECK(command.tool == Tool::set_time && command.choice == 11);
     menu.handle(Action::back);
-    go(menu, 2);
+    go(menu, 3);
     menu.handle(Action::down);
     menu.handle(Action::left);
     command = menu.handle(Action::select);
     CHECK(command.tool == Tool::location && command.choice == 17);
     menu.home();
-    go(menu, 9);
+    go(menu, 10);
     CHECK(menu.rows() == 7 && menu.selected().kind == RowKind::binding);
 }
 
@@ -313,7 +313,7 @@ void test_online()
     menu.online.positions[0] = std::array<float, 3>{120.f, -510.f, 30.f};
     menu.online.positions[1] = std::array<float, 3>{-240.f, 980.f, 40.f};
 
-    for (int i = 0; i < 4; ++i)
+    for (int i = 0; i < 5; ++i)
         menu.handle(Action::down);
     CHECK(menu.selected().label == "Online" && menu.selected().shown_value() == "2 online");
     CHECK(menu.handle(Action::select).kind == Command::Kind::none);
@@ -342,7 +342,7 @@ void test_online()
     puppets.online.count = 1;
     puppets.online.puppets[0] = true;
     puppets.online.positions[0] = std::array<float, 3>{5.f, 6.f, 7.f};
-    for (int i = 0; i < 4; ++i)
+    for (int i = 0; i < 5; ++i)
         puppets.handle(Action::down);
     CHECK(puppets.handle(Action::select).kind == Command::Kind::none);
     CHECK(puppets.page().kind == PageKind::online && puppets.rows() == 2);
@@ -359,7 +359,7 @@ void test_online()
     waiting.online.checked = true;
     waiting.online.fastermp = true;
     waiting.online.count = 0;
-    for (int i = 0; i < 4; ++i)
+    for (int i = 0; i < 5; ++i)
         waiting.handle(Action::down);
     CHECK(waiting.handle(Action::select).kind == Command::Kind::none);
     CHECK(waiting.selected().label == "FasterMP loaded");
