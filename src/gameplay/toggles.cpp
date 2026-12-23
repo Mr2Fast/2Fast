@@ -7,9 +7,12 @@ using vise::game::NativeInvoker;
 using vise::NativeHandle;
 using namespace vise::natives;
 
-static constexpr std::uint8_t ped_toggles = bit(Toggle::god_mode) | bit(Toggle::infinite_stamina);
+static constexpr std::uint8_t ped_toggles = bit(Toggle::god_mode) | bit(Toggle::infinite_stamina) |
+                                            bit(Toggle::no_ragdoll) | bit(Toggle::infinite_ammo) |
+                                            bit(Toggle::fast_run);
 static constexpr std::uint8_t vehicle_toggles = bit(Toggle::vehicle_god_mode) | bit(Toggle::auto_flip);
 static constexpr std::int32_t default_max_wanted = 5;
+static constexpr float fast_run_rate = 2.0f;
 
 void Toggles::update(vise::Host host, std::uint8_t wanted, std::uint64_t now) noexcept
 {
@@ -40,6 +43,12 @@ void Toggles::update_ped(vise::Host host, NativeHandle current, std::uint8_t wan
                 vise::game::Entity(game, ped).set_invincible(false);
             if (active & bit(Toggle::infinite_stamina))
                 vise::game::Ped(game, ped).set_infinite_stamina(false);
+            if (active & bit(Toggle::no_ragdoll))
+                game.invoke_void(PED::SET_PED_CAN_RAGDOLL, ped, true);
+            if (active & bit(Toggle::infinite_ammo))
+                game.invoke_void(WEAPON::_SET_PED_INFINITE_AMMO_ALL, ped, false);
+            if (active & bit(Toggle::fast_run))
+                game.invoke_void(PED::_CLEAR_PED_MOVE_RATE_OVERRIDE, ped);
         }
         active &= ~ped_toggles;
     }
@@ -61,6 +70,16 @@ void Toggles::update_ped(vise::Host host, NativeHandle current, std::uint8_t wan
     });
     apply(Toggle::infinite_stamina, [&](bool on) {
         return vise::game::Ped(game, current).set_infinite_stamina(on);
+    });
+    apply(Toggle::no_ragdoll, [&](bool on) {
+        return game.invoke_void(PED::SET_PED_CAN_RAGDOLL, current, !on);
+    });
+    apply(Toggle::infinite_ammo, [&](bool on) {
+        return game.invoke_void(WEAPON::_SET_PED_INFINITE_AMMO_ALL, current, on);
+    });
+    apply(Toggle::fast_run, [&](bool on) {
+        return on ? game.invoke_void(PED::SET_PED_MOVE_RATE_OVERRIDE, current, fast_run_rate)
+                  : game.invoke_void(PED::_CLEAR_PED_MOVE_RATE_OVERRIDE, current);
     });
 
     const auto never = bit(Toggle::never_wanted);

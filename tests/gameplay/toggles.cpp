@@ -29,6 +29,9 @@ int main()
     const auto stamina = bit(Toggle::infinite_stamina);
     const auto car_god = bit(Toggle::vehicle_god_mode);
     const auto flip = bit(Toggle::auto_flip);
+    const auto no_ragdoll = bit(Toggle::no_ragdoll);
+    const auto ammo = bit(Toggle::infinite_ammo);
+    const auto sprint = bit(Toggle::fast_run);
 
     Toggles toggles;
     toggles.update(host, 0, 0);
@@ -150,4 +153,33 @@ int main()
     CHECK(world.flips == 1);
     toggles.update(host, flip, 4500);
     CHECK(world.flips == 2);
+
+    world = {};
+    toggles = {};
+    toggles.update(host, no_ragdoll | ammo | sprint, 0);
+    CHECK(world.ragdoll_off.contains(world.player.lo) && world.ammo_on.contains(world.player.lo) &&
+          world.rate_set.contains(world.player.lo) && world.move_rate && *world.move_rate > 1.f &&
+          toggles.applied() == (no_ragdoll | ammo | sprint));
+    world.ragdoll_off.clear();
+    world.ammo_on.clear();
+    world.rate_set.clear();
+    world.move_rate.reset();
+    toggles.update(host, no_ragdoll | ammo | sprint, 250);
+    CHECK(world.ragdoll_off.contains(world.player.lo) && world.ammo_on.contains(world.player.lo) &&
+          world.rate_set.contains(world.player.lo) && world.move_rate);
+    toggles.update(host, 0, 500);
+    CHECK(world.ragdoll_off.empty() && world.ammo_on.empty() && world.rate_set.empty() &&
+          !world.move_rate && !toggles.applied());
+
+    world = {};
+    toggles = {};
+    toggles.update(host, no_ragdoll | ammo | sprint, 0);
+    CHECK(world.ragdoll_off.contains(world.player.lo));
+    world.former = world.player;
+    world.player = {43, 0x4321};
+    toggles.update(host, no_ragdoll | ammo | sprint, 250);
+    CHECK(!world.ragdoll_off.contains(world.former.lo) && !world.ammo_on.contains(world.former.lo) &&
+          !world.rate_set.contains(world.former.lo));
+    CHECK(world.ragdoll_off.contains(world.player.lo) && world.ammo_on.contains(world.player.lo) &&
+          world.rate_set.contains(world.player.lo));
 }

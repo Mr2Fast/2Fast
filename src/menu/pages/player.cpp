@@ -11,7 +11,15 @@ static constexpr Row player_rows[] = {
     {.label = "Never wanted", .icon = Icon::star, .kind = RowKind::toggle, .toggle = Toggle::never_wanted,
      .note = "Stars never build up while this is on."},
     {.label = "Infinite stamina", .icon = Icon::bolt, .kind = RowKind::toggle, .toggle = Toggle::infinite_stamina,
-     .note = "Sprint without running out of stamina."}
+     .note = "Sprint without running out of stamina."},
+    {.label = "Heal", .icon = Icon::reset, .tool = Tool::heal,
+     .note = "Fill health and armour back up."},
+    {.label = "No ragdoll", .icon = Icon::flip, .kind = RowKind::toggle, .toggle = Toggle::no_ragdoll,
+     .note = "Get knocked down without flopping over."},
+    {.label = "Fast run", .icon = Icon::bolt, .kind = RowKind::toggle, .toggle = Toggle::fast_run,
+     .note = "Move faster than normal."},
+    {.label = "Infinite ammo", .icon = Icon::star, .kind = RowKind::toggle, .toggle = Toggle::infinite_ammo,
+     .note = "Shooting never spends ammo."}
 };
 
 PageView player_view(const Menu&) noexcept

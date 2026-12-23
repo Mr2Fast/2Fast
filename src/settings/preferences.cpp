@@ -53,7 +53,10 @@ static constexpr std::pair<std::string_view, Toggle> toggle_names[] = {
     {"never_wanted", Toggle::never_wanted},
     {"infinite_stamina", Toggle::infinite_stamina},
     {"vehicle_god_mode", Toggle::vehicle_god_mode},
-    {"auto_flip", Toggle::auto_flip}
+    {"auto_flip", Toggle::auto_flip},
+    {"no_ragdoll", Toggle::no_ragdoll},
+    {"infinite_ammo", Toggle::infinite_ammo},
+    {"fast_run", Toggle::fast_run}
 };
 
 static bool parse_toggles(std::string_view text, std::uint8_t& toggles)

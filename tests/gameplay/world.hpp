@@ -26,6 +26,11 @@ struct World {
     int repairs = 0, tyres = 0, health = 0, clears = 0, changes = 0, calls = 0, washes = 0;
     std::set<std::uint64_t> invincible, stamina, frozen, burst_proof, strong, dent_proof, rigid, shielded;
     bool player_god = false;
+    std::set<std::uint64_t> ragdoll_off, ammo_on, rate_set;
+    std::optional<float> move_rate;
+    int max_health = 200;
+    int healed = 0;
+    int armour = 0;
     int max_wanted = 5;
     bool upside_down = false;
     float speed = 0;
@@ -249,6 +254,38 @@ struct World {
         case PED::SET_PED_CONFIG_FLAG:
             require(count == 4 && known && entity != vehicle && args[2] == 540, hash);
             mark(stamina, args[3] != 0);
+            return VISE_OK;
+        case PED::SET_PED_CAN_RAGDOLL:
+            require(count == 3 && known, hash);
+            mark(ragdoll_off, !args[2]);
+            return VISE_OK;
+        case WEAPON::_SET_PED_INFINITE_AMMO_ALL:
+            require(count == 3 && known, hash);
+            mark(ammo_on, args[2] != 0);
+            return VISE_OK;
+        case PED::SET_PED_MOVE_RATE_OVERRIDE:
+            require(count == 3 && known, hash);
+            mark(rate_set, true);
+            move_rate = std::bit_cast<float>(static_cast<unsigned>(args[2]));
+            return VISE_OK;
+        case PED::_CLEAR_PED_MOVE_RATE_OVERRIDE:
+            require(count == 2 && known, hash);
+            mark(rate_set, false);
+            move_rate.reset();
+            return VISE_OK;
+        case PED::GET_PED_MAX_HEALTH:
+            require(count == 2 && known, hash);
+            return number(max_health);
+        case ENTITY::SET_ENTITY_HEALTH:
+            require(count == 7 && known && static_cast<std::int32_t>(args[2]) > 0 && !args[3] && !args[4] &&
+                        !args[5] && !args[6],
+                    hash);
+            ++healed;
+            return VISE_OK;
+        case PED::_FORCE_SET_PED_ARMOUR_ON_BODY_PART:
+            require(count == 5 && known && args[2] == std::bit_cast<unsigned>(1.f) && args[3] < 6 && !args[4],
+                    hash);
+            ++armour;
             return VISE_OK;
         case PLAYER::GET_MAX_WANTED_LEVEL:
             require(!count, hash);

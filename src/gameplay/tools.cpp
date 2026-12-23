@@ -34,6 +34,17 @@ static ToolResult wash(NativeInvoker game, NativeHandle ped) noexcept
     return Vehicle(game, handle).wash() ? ToolResult::washed : ToolResult::unavailable;
 }
 
+static ToolResult heal(NativeInvoker game, NativeHandle ped) noexcept
+{
+    const auto max_hp = read_int(game, PED::GET_PED_MAX_HEALTH, ped);
+    const int health = max_hp && *max_hp > 0 ? *max_hp : 200;
+    if (!vise::game::Entity(game, ped).set_health(health))
+        return ToolResult::unavailable;
+    if (!vise::game::Ped(game, ped).set_armour_all_zones(1.f))
+        return ToolResult::incomplete;
+    return ToolResult::healed;
+}
+
 static ToolResult repair(NativeInvoker game, NativeHandle ped) noexcept
 {
     NativeHandle handle;
@@ -107,6 +118,7 @@ ToolResult Gameplay::run(vise::Host host, Tool tool, int choice, std::uint64_t n
     case Tool::none: return ToolResult::none;
     case Tool::repair: return repair(game, ped);
     case Tool::wash: return wash(game, ped);
+    case Tool::heal: return heal(game, ped);
     case Tool::clear_wanted: return clear_wanted(host, ped, now);
     case Tool::set_time: return set_time(game, choice);
     case Tool::waypoint: return travel.to_waypoint(host, ped, now);

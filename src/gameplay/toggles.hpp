@@ -6,7 +6,8 @@
 
 namespace fast {
 
-enum class Toggle : std::uint8_t { none, god_mode, never_wanted, infinite_stamina, vehicle_god_mode, auto_flip };
+enum class Toggle : std::uint8_t { none, god_mode, never_wanted, infinite_stamina, vehicle_god_mode, auto_flip,
+    no_ragdoll, infinite_ammo, fast_run };
 
 constexpr std::uint8_t bit(Toggle toggle) noexcept
 {

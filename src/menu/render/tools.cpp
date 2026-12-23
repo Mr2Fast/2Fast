@@ -20,6 +20,7 @@ static bool success(ToolResult result) noexcept
     case ToolResult::stars_only:
     case ToolResult::teleported:
     case ToolResult::washed:
+    case ToolResult::healed:
     case ToolResult::dumped:
     case ToolResult::spawned:
     case ToolResult::pinned:
@@ -37,6 +38,7 @@ static std::string_view message(const Menu& menu, const Row& row, char* buffer, 
     switch (menu.result) {
     case ToolResult::repaired: return "Vehicle repaired";
     case ToolResult::washed: return "Vehicle washed";
+    case ToolResult::healed: return "Health and armour restored";
     case ToolResult::cleared: return "Wanted level and heat cleared";
     case ToolResult::checking: return teleporting(row.tool) ? "Teleporting" : "Checking heat";
     case ToolResult::teleported: return "Teleported";

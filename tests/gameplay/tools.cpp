@@ -25,7 +25,7 @@ int main()
     };
     const vise::Host host(&api);
     Gameplay gameplay;
-    for (const auto tool : {Tool::repair, Tool::clear_wanted, Tool::set_time}) {
+    for (const auto tool : {Tool::repair, Tool::clear_wanted, Tool::set_time, Tool::heal}) {
         world = {};
         world.in_vehicle = true;
         world.failure = vise::story::mission_active_hash;
@@ -39,7 +39,7 @@ int main()
         world.empty = 0;
         world.player = {};
         CHECK(gameplay.run(host, tool, 12, 0) == ToolResult::no_player);
-        CHECK(!world.repairs && !world.clears && !world.changes);
+        CHECK(!world.repairs && !world.clears && !world.changes && !world.healed && !world.armour);
     }
 
     world = {};
@@ -82,6 +82,18 @@ int main()
     world.empty = 0;
     CHECK(gameplay.run(host, Tool::set_time, 0, 0) == ToolResult::time_set);
     CHECK(world.hour == 0 && world.minute == 0);
+
+    world = {};
+    CHECK(gameplay.run(host, Tool::heal, 0, 0) == ToolResult::healed);
+    CHECK(world.healed == 1 && world.armour == 6);
+    world.max_health = 0;
+    CHECK(gameplay.run(host, Tool::heal, 0, 0) == ToolResult::healed);
+    CHECK(world.healed == 2 && world.armour == 12);
+    world.failure = ENTITY::SET_ENTITY_HEALTH;
+    CHECK(gameplay.run(host, Tool::heal, 0, 0) == ToolResult::unavailable);
+    world.failure = PED::_FORCE_SET_PED_ARMOUR_ON_BODY_PART;
+    CHECK(gameplay.run(host, Tool::heal, 0, 0) == ToolResult::incomplete);
+    world.failure = 0;
 
     // FasterMP stand-ins have no official slot: the live snapshot must resolve
     // the target, and the slot lookup must stay as the fallback. Break the slot
