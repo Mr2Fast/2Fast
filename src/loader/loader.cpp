@@ -7,7 +7,8 @@
 // process directly (no VISE SDK linkage) by resolving vise_core.dll exports
 // from the on-disk PE and calling them via CreateRemoteThread.
 //
-// Run it from the VISE release root (next to vise_core.dll and plugins\).
+// Run it next to vise_core.dll, or from anywhere: without one beside the exe it
+// falls back to the AmericasLauncher VISE release root.
 
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -22,6 +23,7 @@
 #include <cctype>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <fstream>
 #include <string>
@@ -72,6 +74,24 @@ std::wstring GetExeDir() {
 bool FileExists(const std::wstring& p) {
     std::error_code ec;
     return std::filesystem::exists(p, ec) && !std::filesystem::is_directory(p, ec);
+}
+
+// The loader normally lives next to vise_core.dll (the VISE release root). When
+// it is run from anywhere else - e.g. D:\cheeze\2Fast - fall back to the
+// AmericasLauncher VISE release root so it keeps working from any folder.
+std::filesystem::path ResolveRoot() {
+    std::filesystem::path root = std::wstring(GetExeDir());
+    if (FileExists((root / L"vise_core.dll").wstring()))
+        return root;
+    if (const wchar_t* local = ::_wgetenv(L"LOCALAPPDATA")) {
+        std::filesystem::path fallback = std::filesystem::path(local) /
+                                         L"AmericasLauncher" / L"sources" / L"vodka" / L"target" / L"release";
+        if (FileExists((fallback / L"vise_core.dll").wstring())) {
+            std::printf("[2FastLoader] not next to VISE; using release root: %s\n", WtoA(fallback.wstring()).c_str());
+            return fallback;
+        }
+    }
+    return root;
 }
 
 // Resolve an export RVA from the on-disk PE (no LoadLibrary side effects).
@@ -300,7 +320,8 @@ void PrintUsage() {
         "  2FastLoader.exe status                   report VISE core status + 2Fast file state\n"
         "  2FastLoader.exe --help                   show this\n"
         "\n"
-        "Run it from the VISE release root (next to vise_core.dll and plugins\\).\n"
+        "Run it next to vise_core.dll, or from anywhere: without one beside the\n"
+        "exe it falls back to the AmericasLauncher VISE release root.\n"
         "Live injection needs enable_plugin_watch = true in vise.ini.\n");
 }
 
@@ -447,7 +468,7 @@ int DoStatus(const std::filesystem::path& root) {
 } // namespace
 
 int wmain(int argc, wchar_t** argv) {
-    const std::filesystem::path root = GetExeDir();
+    const std::filesystem::path root = ResolveRoot();
     std::wstring command = argc > 1 ? argv[1] : L"inject";
     std::wstring sourceAsi = argc > 2 ? argv[2] : L"";
 
