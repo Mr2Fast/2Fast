@@ -8,6 +8,12 @@
 //   4. CreateRemoteThread(LoadLibraryW, path) mid-game. The DLL's DllMain then
 //      self-installs its own host and overlay — nothing else is required.
 //
+// Standalone: the exe carries an embedded copy of 2Fast.dll. With no DLL beside
+// the loader the embedded copy is extracted to %TEMP%\2Fast\2Fast.dll. After a
+// successful inject the loader waits up to 15s for a fresh line in
+// <dll dir>\2fast_selfhost.log, so "injected" is only reported once the menu is
+// actually up.
+//
 // Usage:
 //   2FastLoader.exe                  inject 2Fast.dll into the game
 //   2FastLoader.exe <pid|name>       inject into a specific process
@@ -49,6 +55,35 @@ bool FileExists(const std::wstring& p)
 {
     std::error_code ec;
     return std::filesystem::exists(p, ec) && !std::filesystem::is_directory(p, ec);
+}
+
+// Write the embedded plugin to %TEMP%\2Fast\2Fast.dll and return its path.
+// Only used when no 2Fast.dll sits beside the loader, so one exe suffices.
+std::wstring ExtractEmbeddedDll()
+{
+    const HMODULE exe = GetModuleHandleW(nullptr);
+    const HRSRC res = FindResourceW(exe, MAKEINTRESOURCEW(1), RT_RCDATA);
+    if (!res) return {};
+    const HGLOBAL data = LoadResource(exe, res);
+    if (!data) return {};
+    const void* bits = LockResource(data);
+    const DWORD size = SizeofResource(exe, res);
+    if (!bits || size == 0) return {};
+    wchar_t temp[MAX_PATH] = {};
+    const DWORD tn = GetTempPathW(MAX_PATH, temp);
+    if (tn == 0 || tn >= MAX_PATH) return {};
+    std::filesystem::path dir(temp);
+    dir /= L"2Fast";
+    std::error_code ec;
+    std::filesystem::create_directories(dir, ec);
+    if (ec) return {};
+    const std::wstring dest = (dir / kInjectedDll).wstring();
+    FILE* f = nullptr;
+    if (_wfopen_s(&f, dest.c_str(), L"wb") != 0 || !f) return {};
+    const size_t written = fwrite(bits, 1, size, f);
+    fclose(f);
+    if (written != size) return {};
+    return dest;
 }
 
 // Enumerate process ids + exe names.
@@ -195,6 +230,28 @@ int DoEject(DWORD pid)
     return 0;
 }
 
+// The plugin's worker appends its boot line to <dll dir>\2fast_selfhost.log.
+// Waiting for a fresh write proves the DLL actually came up inside the game.
+bool WaitForBootLog(const std::wstring& dllPath)
+{
+    const std::wstring logPath =
+        (std::filesystem::path(dllPath).parent_path() / L"2fast_selfhost.log").wstring();
+    WIN32_FILE_ATTRIBUTE_DATA before{};
+    const bool had = GetFileAttributesExW(logPath.c_str(), GetFileExInfoStandard, &before);
+    const ULONGLONG oldLen = had
+        ? ((ULONGLONG)before.nFileSizeHigh << 32) | before.nFileSizeLow : 0ULL;
+    const FILETIME oldTime = had ? before.ftLastWriteTime : FILETIME{};
+    for (int i = 0; i < 60; ++i) {
+        Sleep(250);
+        WIN32_FILE_ATTRIBUTE_DATA now{};
+        if (!GetFileAttributesExW(logPath.c_str(), GetFileExInfoStandard, &now)) continue;
+        const ULONGLONG len = ((ULONGLONG)now.nFileSizeHigh << 32) | now.nFileSizeLow;
+        if (!had || len != oldLen || CompareFileTime(&now.ftLastWriteTime, &oldTime) > 0)
+            return true;
+    }
+    return false;
+}
+
 int DoInject(DWORD pid, const std::wstring& dllPath)
 {
     if (!FileExists(dllPath)) {
@@ -268,6 +325,11 @@ int DoInject(DWORD pid, const std::wstring& dllPath)
     }
     std::printf("[2FastLoader] injected %ls into pid %lu (LoadLibrary=0x%llX)\n",
                 kInjectedDll, pid, static_cast<DWORD64>(exitCode));
+    if (!WaitForBootLog(dllPath)) {
+        std::printf("[2FastLoader] injected, but no fresh boot log within 15s; menu may not be up\n");
+        return 2;
+    }
+    std::printf("[2FastLoader] boot log confirmed - the menu is up\n");
     return 0;
 }
 
@@ -293,8 +355,9 @@ int wmain(int argc, wchar_t** argv)
         return 0;
     }
 
-    // Default DLL: 2Fast.dll beside the loader.
+    // Default DLL: 2Fast.dll beside the loader; the embedded copy is the fallback.
     std::wstring dllPath = (std::filesystem::path(GetExeDir()) / kInjectedDll).wstring();
+    bool defaultPath = true;
 
     // Determine the target pid.
     DWORD pid = 0;
@@ -308,6 +371,7 @@ int wmain(int argc, wchar_t** argv)
         target = command;
         command = L"inject";
         dllPath = arg2.empty() ? dllPath : arg2;
+        defaultPath = arg2.empty();
     }
 
     // Resolve target to a pid.
@@ -329,5 +393,15 @@ int wmain(int argc, wchar_t** argv)
 
     if (command == L"status") return DoStatus(pid);
     if (command == L"eject") return DoEject(pid);
+    if (defaultPath && !FileExists(dllPath)) {
+        const std::wstring extracted = ExtractEmbeddedDll();
+        if (extracted.empty()) {
+            std::printf("[2FastLoader] no 2Fast.dll beside the loader and no embedded copy found\n");
+            return 1;
+        }
+        dllPath = extracted;
+        std::printf("[2FastLoader] no 2Fast.dll beside the loader; using the embedded copy at %ls\n",
+                    dllPath.c_str());
+    }
     return DoInject(pid, dllPath);
 }

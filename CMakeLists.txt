@@ -166,12 +166,31 @@ endif()
 # running game by resolving vise_core.dll exports and calling them remotely.
 add_executable(fast_loader src/loader/loader.cpp)
 target_compile_features(fast_loader PRIVATE cxx_std_20)
-target_compile_definitions(fast_loader PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+target_compile_definitions(fast_loader PRIVATE
+    WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
 if(MSVC)
     target_compile_options(fast_loader PRIVATE /W4 /permissive-)
     set_target_properties(fast_loader PROPERTIES
         MSVC_RUNTIME_LIBRARY "MultiThreaded"   # /MT: static CRT, self-contained
         OUTPUT_NAME "2FastLoader")
+endif()
+
+# Embed the freshly built plugin into the loader as an RCDATA resource so the
+# loader exe carries everything: it prefers a 2Fast.dll beside itself and falls
+# back to the embedded copy (extracted to %TEMP%\2Fast) when none is present.
+if(MSVC)
+    set(FAST_LOADER_RC "${CMAKE_CURRENT_BINARY_DIR}/generated/dll.rc")
+    add_custom_command(
+        OUTPUT "${FAST_LOADER_RC}"
+        COMMAND ${CMAKE_COMMAND}
+            -DDLL_PATH=$<TARGET_FILE:fast_selfhost>
+            -DRC_OUT=${FAST_LOADER_RC}
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/write_dll_rc.cmake"
+        COMMENT "Generating embedded DLL resource script"
+        VERBATIM)
+    target_sources(fast_loader PRIVATE "${FAST_LOADER_RC}")
+    set_source_files_properties("${FAST_LOADER_RC}" PROPERTIES LANGUAGE RC GENERATED TRUE)
+    add_dependencies(fast_loader fast_selfhost)
 endif()
 
 # Optional deploy: stage the plugin for on-demand loading + drop the loader next
