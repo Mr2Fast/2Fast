@@ -449,6 +449,12 @@ void FillApi()
     api.read_log = &ReadLog;
 }
 
+// One-shot telemetry flags: prove whether the detour fires, whether a cycle
+// ever runs, and whether keyboard polling sees anything.
+std::atomic<bool> g_detour_first{true};
+std::atomic<bool> g_cycle_first{true};
+std::atomic<bool> g_key_first{true};
+
 // ---- Keyboard edge polling ----
 // The virtual-key codes we forward to the key callback. Covers navigation,
 // letter/digit entry for rebinds, and the modifier keys.
@@ -498,6 +504,15 @@ void PollKeyboard()
         if (down == self.key_down[vk])
             continue;
         self.key_down[vk] = down;
+        if (down && !g_key_first.exchange(true, std::memory_order_relaxed)) {
+            char msg[80];
+            const int n = std::snprintf(msg, sizeof(msg),
+                                        "keyboard alive: first key down vk 0x%02llX thread %llu",
+                                        static_cast<unsigned long long>(vk),
+                                        static_cast<unsigned long long>(GetCurrentThreadId()));
+            if (n > 0)
+                LogLine("[2Fast:INFO ] ", { msg, static_cast<size_t>(n) });
+        }
         self.key_fn(self.key_user, vk, down ? 1 : 0, mods);
     }
 }
@@ -658,15 +673,27 @@ int64_t NowMs()
         .count();
 }
 
-// Mirrors the game's own hop: gs:[0x58] -> structure -> +0x1478 (current script).
+// The game's script block lives in one of the thread's TLS slots: gs:[0x58]
+// is the TLS array pointer, and the block for the current script sits in some
+// slot whose +0x1478 holds the context (the slot moves between builds and
+// layers, so scan all 128 like CptnTrainer does). A block only counts when
+// +0x1478 holds a context whose vtable points inside the title image.
 bool HasScriptCurrent() noexcept
 {
     __try {
         const uint64_t tls = __readgsqword(0x58);
         if (tls == 0) return false;
-        const uint64_t info = *reinterpret_cast<const uint64_t*>(tls);
-        if (info == 0) return false;
-        return *reinterpret_cast<const uint64_t*>(info + 0x1478) != 0;
+        const uint64_t base = g_host.image_base;
+        if (base == 0) return false;
+        for (uint32_t slot = 0; slot < 128; ++slot) {
+            const uint64_t block = *reinterpret_cast<const uint64_t*>(tls + 8ull * slot);
+            if (block == 0) continue;
+            const uint64_t ctx = *reinterpret_cast<const uint64_t*>(block + 0x1478);
+            if (ctx == 0) continue;
+            const uint64_t vt = *reinterpret_cast<const uint64_t*>(ctx);
+            if (vt >= base && vt < base + 0x10000000) return true;
+        }
+        return false;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return false;
     }
@@ -698,6 +725,15 @@ void RunCycle()
 // a script current exists, then the original handler runs via the trampoline.
 void PlayerPedDetour(void* ctx)
 {
+    if (!g_detour_first.exchange(true, std::memory_order_relaxed)) {
+        char msg[112];
+        const int n = std::snprintf(msg, sizeof(msg),
+                                    "PLAYER::PLAYER_PED_ID detour alive: thread %llu, script current %d",
+                                    static_cast<unsigned long long>(GetCurrentThreadId()),
+                                    HasScriptCurrent() ? 1 : 0);
+        if (n > 0)
+            LogLine("[2Fast:INFO ] ", { msg, static_cast<size_t>(n) });
+    }
     if (!g_cycle_on.load(std::memory_order_relaxed)) {
         g_trampoline(ctx);
         return;
@@ -705,7 +741,17 @@ void PlayerPedDetour(void* ctx)
     const uint64_t self_thread = GetCurrentThreadId();
     const uint64_t owner = g_cycle_thread.load(std::memory_order_relaxed);
     if (owner != self_thread) {
-        if (owner != 0 || !HasScriptCurrent()) {
+        if (owner != 0) {
+            // The owning thread stopped cycling (it died or parked): hand the
+            // cycle over after half a second of silence, else pass through.
+            if (NowMs() - g_cycle_last_ms.load(std::memory_order_relaxed) <= 500) {
+                g_trampoline(ctx);
+                return;
+            }
+            uint64_t stale = owner;
+            g_cycle_thread.compare_exchange_strong(stale, 0, std::memory_order_relaxed);
+        }
+        if (!HasScriptCurrent()) {
             g_trampoline(ctx);
             return;
         }
@@ -715,6 +761,13 @@ void PlayerPedDetour(void* ctx)
             g_trampoline(ctx);
             return;
         }
+    }
+    if (!g_cycle_first.exchange(true, std::memory_order_relaxed)) {
+        char msg[80];
+        const int n = std::snprintf(msg, sizeof(msg), "menu cycle first run on thread %llu",
+                                    static_cast<unsigned long long>(self_thread));
+        if (n > 0)
+            LogLine("[2Fast:INFO ] ", { msg, static_cast<size_t>(n) });
     }
     // Owner thread: at most one cycle per frame window, never nested.
     bool idle = false;
