@@ -148,8 +148,13 @@ void VISE_CALL on_key(void*, std::uint32_t key, std::int32_t down, std::uint32_t
 
     if (key == keys[0] && !repeat) {
         Panel expected = Panel::closed;
-        if (!fast::focused() || !panel.compare_exchange_strong(expected, Panel::requested))
+        const bool opening =
+            fast::focused() && panel.compare_exchange_strong(expected, Panel::requested);
+        if (!opening)
             panel = Panel::closed;
+        session.host.log(VISE_LOG_INFO,
+                         opening ? "2Fast: Insert requested the menu"
+                                 : "2Fast: Insert closed the menu");
         return;
     }
     if (panel != Panel::visible)

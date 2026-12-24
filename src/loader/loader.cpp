@@ -16,6 +16,7 @@
 //
 // Usage:
 //   2FastLoader.exe                  inject 2Fast.dll into the game
+//   2FastLoader.exe watch            inject, then tail the plugin log live
 //   2FastLoader.exe <pid|name>       inject into a specific process
 //   2FastLoader.exe inject <dll>     inject a specific DLL path
 //   2FastLoader.exe eject            FreeLibrary the injected 2Fast.dll
@@ -333,10 +334,54 @@ int DoInject(DWORD pid, const std::wstring& dllPath)
     return 0;
 }
 
+// Watch mode: inject (or reuse the running injection), then stream the plugin
+// log live until the game exits or the window is closed.
+int DoWatch(DWORD pid, const std::wstring& dllPath)
+{
+    const int injected = DoInject(pid, dllPath);
+    if (injected != 0)
+        std::printf("[2FastLoader] injection status %d; tailing the log anyway\n", injected);
+
+    const std::wstring logPath =
+        (std::filesystem::path(dllPath).parent_path() / L"2fast_selfhost.log").wstring();
+    FILE* f = nullptr;
+    if (_wfopen_s(&f, logPath.c_str(), L"rb") == 0 && f) {
+        fseek(f, 0, SEEK_END);
+        std::printf("[2FastLoader] tailing %ls (keep this window open; close it to stop)\n",
+                    logPath.c_str());
+    } else {
+        std::printf("[2FastLoader] waiting for %ls to appear ...\n", logPath.c_str());
+    }
+
+    char buffer[4096];
+    for (;;) {
+        bool alive = false;
+        for (const auto& entry : ListProcesses())
+            if (entry.first == pid) { alive = true; break; }
+        if (!alive) {
+            std::printf("\n[2FastLoader] game process exited\n");
+            break;
+        }
+        if (!f && FileExists(logPath))
+            _wfopen_s(&f, logPath.c_str(), L"rb");
+        if (f) {
+            clearerr(f);
+            const size_t got = fread(buffer, 1, sizeof(buffer), f);
+            if (got)
+                fwrite(buffer, 1, got, stdout);
+        }
+        fflush(stdout);
+        Sleep(300);
+    }
+    if (f) fclose(f);
+    return 0;
+}
+
 void PrintUsage()
 {
     std::printf("2FastLoader — inject 2Fast.dll into the running game mid-game\n\n"
                 "  2FastLoader.exe                inject into the game\n"
+                "  2FastLoader.exe watch          inject and tail the plugin log live\n"
                 "  2FastLoader.exe <pid|name>     inject into a specific process\n"
                 "  2FastLoader.exe inject <dll>   inject a specific DLL path\n"
                 "  2FastLoader.exe eject          unload the injected DLL\n"
@@ -363,7 +408,7 @@ int wmain(int argc, wchar_t** argv)
     DWORD pid = 0;
     std::wstring target;
 
-    if (command == L"inject" || command == L"eject" || command == L"status") {
+    if (command == L"inject" || command == L"eject" || command == L"status" || command == L"watch") {
         // Bare command -> default game; optional explicit pid/name in arg2.
         target = arg2.empty() ? std::wstring(kDefaultTarget) : arg2;
     } else {
@@ -403,5 +448,6 @@ int wmain(int argc, wchar_t** argv)
         std::printf("[2FastLoader] no 2Fast.dll beside the loader; using the embedded copy at %ls\n",
                     dllPath.c_str());
     }
+    if (command == L"watch") return DoWatch(pid, dllPath);
     return DoInject(pid, dllPath);
 }
