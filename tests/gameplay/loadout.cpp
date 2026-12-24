@@ -150,7 +150,7 @@ int main()
     // Give native unavailable outright.
     {
         world = {};
-        world.failure = vise::natives::WEAPON::GIVE_LOADOUT_TO_PED;
+        world.failure = vise::natives::WEAPON::SET_CURRENT_PED_WEAPON;
         Giver giver;
         CHECK(giver.request(host, Tool::give_weapon, 0, now) == ToolResult::giving);
         CHECK(settle(giver, host, now) == ToolResult::unavailable);

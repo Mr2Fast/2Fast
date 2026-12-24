@@ -61,19 +61,16 @@ bool Giver::give(vise::Host host, const Pending& pending) noexcept
     }
     bool ok = false;
     if (kind == Kind::weapon) {
-        switch (layout) {
-        case 1:
-            ok = game.invoke_void(WEAPON::GIVE_LOADOUT_TO_PED, player, entry->hash, std::uint32_t{0},
-                                  std::uint32_t{0}, std::int32_t{1});
-            break;
-        case 2:
-            ok = game.invoke_void(WEAPON::GIVE_LOADOUT_TO_PED, player, entry->hash, std::uint32_t{0},
-                                  std::uint32_t{1}, std::int32_t{0});
-            break;
-        default:
-            ok = game.invoke_void(WEAPON::GIVE_LOADOUT_TO_PED, player, entry->hash, std::uint32_t{0},
-                                  std::uint32_t{0}, std::int32_t{0});
-            break;
+        // GTA VI 1.0.2.1 ground truth (decompiled scripts + natives_vi.json):
+        // WEAPON::SET_CURRENT_PED_WEAPON(Ped, Hash weaponHash, BOOL equipNow, int attachPoint,
+        //                                BOOL arg4, BOOL arg5, int command) -> void.
+        // Hash-based, no Guid/pointer deref, and the canonical give path the game itself uses
+        // (1860 call sites). GIVE_LOADOUT_TO_PED expects a *loadout* hash plus a type hash and
+        // returns a handle; feeding it a raw weapon hash with zeroed type made it deref junk.
+        const vise::game::Weapon weapons(game);
+        ok = weapons.equip(player, entry->hash);
+        if (ok) {
+            weapons.refill_current_ammo(player);
         }
     } else {
         switch (layout) {

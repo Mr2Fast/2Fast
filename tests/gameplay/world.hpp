@@ -469,6 +469,23 @@ struct World {
             // The ped handle takes two argument slots, so the call is 5 wide.
             require(count == 5 && entity == player && args[2] && !args[3] && !args[4], hash);
             return number(weapons.contains(args[2]));
+        case WEAPON::SET_CURRENT_PED_WEAPON:
+            // Equipping is the give path now (GTA VI 1.0.2.1 ground truth):
+            // (ped[2], hash, equipNow, attachPoint, p4, p5, command) -> void.
+            require(count == 8 && entity == player && args[2] && args[3] && !args[4] &&
+                        static_cast<std::int32_t>(args[7]) == 4,
+                    hash);
+            ++weapon_gives;
+            if (weapon_give_polls > 0) {
+                --weapon_give_polls;
+                return VISE_OK;
+            }
+            ++weapons[args[2]];
+            return VISE_OK;
+        case WEAPON::_REFILL_AMMO_IN_CURRENT_PED_WEAPON:
+            // (ped[2]) -> bool. Tops the magazine; the give itself already landed.
+            require(count == 2 && entity == player, hash);
+            return number(1);
         case WEAPON::_GIVE_WEAPON_TO_PED_WITH_OPTIONS:
             // Layout 2 carries the key in a third slot, making the call 12 wide.
             require(entity == player && (count == 11 || count == 12) && (args[2] || args[3]) &&
