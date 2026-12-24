@@ -158,6 +158,9 @@ target_compile_definitions(fast_selfhost PRIVATE FAST_VERSION="${PROJECT_VERSION
     FAST_VISE_ABI_MAJOR=${FAST_VISE_ABI_MAJOR} FAST_VISE_ABI_MINOR=${FAST_VISE_ABI_MINOR}
     FAST_VISE_ABI="${FAST_VISE_ABI_MAJOR}.${FAST_VISE_ABI_MINOR}" FAST_GAME_BUILD="${FAST_GAME_BUILD}")
 set_target_properties(fast_selfhost PROPERTIES PREFIX "" OUTPUT_NAME "2Fast" SUFFIX ".dll")
+if(MSVC)
+    target_link_options(fast_selfhost PRIVATE "/MAP:$<TARGET_FILE_DIR:fast_selfhost>/2Fast.map")
+endif()
 
 # Standalone on-demand injector. Pure Win32, no VISE SDK linkage; talks to the
 # running game by resolving vise_core.dll exports and calling them remotely.
