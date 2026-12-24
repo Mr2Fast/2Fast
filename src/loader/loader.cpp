@@ -15,8 +15,9 @@
 // actually up.
 //
 // Usage:
-//   2FastLoader.exe                  inject 2Fast.dll into the game
-//   2FastLoader.exe watch            inject, then tail the plugin log live
+//   2FastLoader.exe                  inject, then tail the plugin log live
+//   2FastLoader.exe watch            same as a bare run
+//   2FastLoader.exe inject           inject and exit once confirmed
 //   2FastLoader.exe <pid|name>       inject into a specific process
 //   2FastLoader.exe inject <dll>     inject a specific DLL path
 //   2FastLoader.exe eject            FreeLibrary the injected 2Fast.dll
@@ -31,6 +32,7 @@
 #endif
 #include <windows.h>
 #include <tlhelp32.h>
+#include <conio.h>
 
 #include <cstdint>
 #include <cstdio>
@@ -380,19 +382,31 @@ int DoWatch(DWORD pid, const std::wstring& dllPath)
 void PrintUsage()
 {
     std::printf("2FastLoader — inject 2Fast.dll into the running game mid-game\n\n"
-                "  2FastLoader.exe                inject into the game\n"
-                "  2FastLoader.exe watch          inject and tail the plugin log live\n"
+                "  2FastLoader.exe                inject and tail the plugin log live\n"
+                "  2FastLoader.exe watch          same as a bare run\n"
+                "  2FastLoader.exe inject         inject and exit when done\n"
                 "  2FastLoader.exe <pid|name>     inject into a specific process\n"
                 "  2FastLoader.exe inject <dll>   inject a specific DLL path\n"
                 "  2FastLoader.exe eject          unload the injected DLL\n"
                 "  2FastLoader.exe status         report load state\n");
 }
 
+// When a human runs the exe bare (no arguments), keep the console open so the
+// result can actually be read. Scripted runs with arguments skip the pause.
+void PauseIfInteractive(int argc)
+{
+    if (argc > 1)
+        return;
+    std::printf("\nPress any key to close this window...\n");
+    std::fflush(stdout);
+    _getch();
+}
+
 } // namespace
 
 int wmain(int argc, wchar_t** argv)
 {
-    std::wstring command = argc > 1 ? argv[1] : L"inject";
+    std::wstring command = argc > 1 ? argv[1] : L"watch";
     std::wstring arg2 = argc > 2 ? argv[2] : L"";
 
     if (command == L"--help" || command == L"-h" || command == L"help") {
@@ -433,21 +447,32 @@ int wmain(int argc, wchar_t** argv)
 
     if (pid == 0) {
         std::printf("[2FastLoader] no game process found (looked for %ls)\n", target.c_str());
+        PauseIfInteractive(argc);
         return 1;
     }
 
-    if (command == L"status") return DoStatus(pid);
-    if (command == L"eject") return DoEject(pid);
+    if (command == L"status") {
+        const int code = DoStatus(pid);
+        PauseIfInteractive(argc);
+        return code;
+    }
+    if (command == L"eject") {
+        const int code = DoEject(pid);
+        PauseIfInteractive(argc);
+        return code;
+    }
     if (defaultPath && !FileExists(dllPath)) {
         const std::wstring extracted = ExtractEmbeddedDll();
         if (extracted.empty()) {
             std::printf("[2FastLoader] no 2Fast.dll beside the loader and no embedded copy found\n");
+            PauseIfInteractive(argc);
             return 1;
         }
         dllPath = extracted;
         std::printf("[2FastLoader] no 2Fast.dll beside the loader; using the embedded copy at %ls\n",
                     dllPath.c_str());
     }
-    if (command == L"watch") return DoWatch(pid, dllPath);
-    return DoInject(pid, dllPath);
+    const int code = command == L"watch" ? DoWatch(pid, dllPath) : DoInject(pid, dllPath);
+    PauseIfInteractive(argc);
+    return code;
 }
