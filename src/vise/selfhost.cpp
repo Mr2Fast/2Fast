@@ -20,14 +20,18 @@
 #include <vise.h>
 
 #include <windows.h>
+#include <tlhelp32.h>
 
 #include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <mutex>
 #include <string>
 #include <thread>
+#include <utility>
+#include <vector>
 
 namespace fast::selfhost {
 namespace {
@@ -48,10 +52,13 @@ using NativeHandler = void (VISE_CALL*)(GameCallContext*);
 struct SelfHost {
     vise_host_api_v1 api{};
 
-    // Matched game image (the main module the DLL was injected into).
+    // The title image the runner maps as a module. NOT the process main
+    // module (that is the runner's own host exe); native RVAs live in here.
     uint64_t image_base = 0;
     uint64_t image_size = 0;
     uint32_t coff_timestamp = 0;
+    // Executable RVA ranges of the title image (InvokeNative's guard).
+    std::vector<std::pair<uint64_t, uint64_t>> exec_ranges;
 
     // Registered callbacks (filled by the menu via register_tick/hud/key).
     vise_tick_fn  tick_fn = nullptr;
@@ -214,6 +221,42 @@ vise_status_t VISE_CALL IsMenuOpen(void* ctx, int32_t* out_open)
 }
 
 // ---- Native invocation ----
+// Stale-table guard: a native is only called when its RVA resolves inside the
+// title image AND lands on an executable section. Otherwise log it once and
+// report NOT_FOUND instead of jumping into a data page (executing a read-write
+// page was the access violation this replaces).
+std::mutex g_native_mutex;
+std::vector<uint64_t> g_logged_bad_natives;
+constexpr std::size_t kMaxBadNativeLogs = 64;
+
+bool InExecutableRva(const SelfHost& self, uint64_t rva) noexcept
+{
+    for (const auto& range : self.exec_ranges)
+        if (rva >= range.first && rva < range.second)
+            return true;
+    return false;
+}
+
+void NoteBadNative(uint64_t hash, uint64_t rva)
+{
+    std::lock_guard<std::mutex> lock(g_native_mutex);
+    for (const uint64_t h : g_logged_bad_natives)
+        if (h == hash)
+            return;
+    if (g_logged_bad_natives.size() >= kMaxBadNativeLogs)
+        return;
+    g_logged_bad_natives.push_back(hash);
+    char msg[224];
+    const int n = std::snprintf(msg, sizeof(msg),
+                                "native 0x%016llX -> rva 0x%llX (image size 0x%llX): not in an "
+                                "executable section, skipped; the natives table may be stale",
+                                static_cast<unsigned long long>(hash),
+                                static_cast<unsigned long long>(rva),
+                                static_cast<unsigned long long>(g_host.image_size));
+    if (n > 0)
+        LogLine("[2Fast:WARN ] ", { msg, static_cast<size_t>(n) });
+}
+
 vise_status_t VISE_CALL InvokeNative(void* ctx, uint64_t native_hash, vise_native_ctx_v1* call)
 {
     auto& self = *static_cast<SelfHost*>(ctx);
@@ -223,13 +266,29 @@ vise_status_t VISE_CALL InvokeNative(void* ctx, uint64_t native_hash, vise_nativ
         call->return_count = 0;
         return VISE_ERR_NOT_FOUND;
     }
-    auto handler = reinterpret_cast<NativeHandler>(self.image_base + rva);
+    if (rva >= self.image_size || !InExecutableRva(self, rva)) {
+        NoteBadNative(native_hash, rva);
+        call->return_count = 0;
+        return VISE_ERR_NOT_FOUND;
+    }
+    // 16-byte-aligned slots: handlers may move vectors with aligned loads and
+    // stores, so hand them aligned buffers, never the caller's plain arrays.
+    alignas(16) uint64_t args_buffer[32] = {};
+    alignas(16) uint64_t ret_buffer[32] = {};
+    const uint32_t copy_count = call->arg_count < 32u ? call->arg_count : 32u;
+    for (uint32_t i = 0; i < copy_count; ++i)
+        args_buffer[i] = call->args[i];
     GameCallContext gc{};
-    gc.args = call->args;
-    gc.ret = call->returns;
-    gc.count = static_cast<int32_t>(call->arg_count);
+    gc.args = args_buffer;
+    gc.ret = ret_buffer;
+    gc.count = static_cast<int32_t>(copy_count);
     gc.retc = 4;
+    auto handler = reinterpret_cast<NativeHandler>(self.image_base + rva);
     handler(&gc);
+    if (call->returns) {
+        for (uint32_t i = 0; i < 4u; ++i)
+            call->returns[i] = ret_buffer[i];
+    }
     call->return_count = 4;
     return VISE_OK;
 }
@@ -416,18 +475,137 @@ void PollKeyboard()
 }
 
 // ---- Image probe ----
-void ProbeImage()
+// The native RVAs belong to the TITLE image, which the runner maps into the
+// process as a module (a prepared DLL copy of the console exe). The process
+// main module is the runner's own host exe, so GetModuleHandleW(nullptr) is
+// the WRONG base: host_base + title_rva lands in a data page and AVs on
+// execute (the crash this probe replaced).
+//
+// Strategy: score every loaded module against the natives table — how many
+// probe native RVAs land inside one of its executable sections. A module with
+// any hit wins; console fingerprints (.xbld/.retplne/.voltbl) and image size
+// only break ties. The winner provides the base and the executable ranges
+// used by InvokeNative's guard.
+struct ProbeModule {
+    uint64_t base = 0;
+    uint64_t size = 0;
+    uint32_t timestamp = 0;
+    bool console = false;
+    int validated = 0;
+    std::vector<std::pair<uint64_t, uint64_t>> exec_ranges;
+    char name[64] = {};
+};
+
+// Probe natives (all present in the 1.0.2.1 natives table).
+const uint64_t kProbeHashes[] = {
+    0xBE0F39BFDF49C015ULL,  // PLAYER::PLAYER_ID
+    0x6C660BB25792A0F9ULL,  // ENTITY::GET_ENTITY_COORDS
+    0xD1F0E9882BD42914ULL,  // ENTITY::DOES_ENTITY_EXIST
+    0xF467A691A6ACDFDFULL,  // CAMERA::GET_GAMEPLAY_CAM_COORD
+    0xA7D6A859FDAD2D4AULL,  // CAMERA::GET_GAMEPLAY_CAM_ROT
+    0x58807E9B3CC54789ULL,  // PED::GET_CLOSEST_PED
+};
+
+bool ParsePeImage(uint64_t base, ProbeModule& out)
 {
-    const HMODULE main = GetModuleHandleW(nullptr);
-    if (!main) return;
-    const auto base = reinterpret_cast<uint64_t>(main);
     const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
-    if (dos->e_magic != IMAGE_DOS_SIGNATURE) return;
+    if (dos->e_magic != IMAGE_DOS_SIGNATURE) return false;
     const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS64*>(base + dos->e_lfanew);
-    if (nt->Signature != IMAGE_NT_SIGNATURE) return;
-    g_host.image_base = base;
-    g_host.image_size = nt->OptionalHeader.SizeOfImage;
-    g_host.coff_timestamp = nt->FileHeader.TimeDateStamp;
+    if (nt->Signature != IMAGE_NT_SIGNATURE) return false;
+    out.base = base;
+    out.size = nt->OptionalHeader.SizeOfImage;
+    out.timestamp = nt->FileHeader.TimeDateStamp;
+    const auto* sections = IMAGE_FIRST_SECTION(nt);
+    for (WORD i = 0; i < nt->FileHeader.NumberOfSections; ++i) {
+        const IMAGE_SECTION_HEADER& sec = sections[i];
+        char sec_name[9] = {};
+        std::memcpy(sec_name, sec.Name, 8);
+        if (std::strcmp(sec_name, ".xbld") == 0 || std::strcmp(sec_name, ".retplne") == 0 ||
+            std::strcmp(sec_name, ".voltbl") == 0)
+            out.console = true;
+        if ((sec.Characteristics & IMAGE_SCN_MEM_EXECUTE) != 0) {
+            uint64_t vsize = sec.Misc.VirtualSize;
+            if (vsize == 0) vsize = sec.SizeOfRawData;
+            if (vsize != 0)
+                out.exec_ranges.emplace_back(sec.VirtualAddress, sec.VirtualAddress + vsize);
+        }
+    }
+    return true;
+}
+
+bool ProbeImage()
+{
+    ProbeModule modules[512];
+    int count = 0;
+    const HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE, GetCurrentProcessId());
+    if (snap == INVALID_HANDLE_VALUE) return false;
+    MODULEENTRY32W me{};
+    me.dwSize = sizeof(me);
+    for (BOOL ok = Module32FirstW(snap, &me); ok != FALSE; ok = Module32NextW(snap, &me)) {
+        if (count >= 512) break;
+        const uint64_t base = reinterpret_cast<uint64_t>(me.modBaseAddr);
+        if (base == 0) continue;
+        ProbeModule& m = modules[count];
+        m = ProbeModule{};
+        if (!ParsePeImage(base, m)) continue;
+        WideCharToMultiByte(CP_UTF8, 0, me.szModule, -1, m.name, sizeof(m.name), nullptr, nullptr);
+        ++count;
+    }
+    CloseHandle(snap);
+    if (count == 0) return false;
+
+    const int probe_total = static_cast<int>(sizeof(kProbeHashes) / sizeof(kProbeHashes[0]));
+    ProbeModule* best = nullptr;
+    for (int i = 0; i < count; ++i) {
+        ProbeModule& m = modules[i];
+        for (int p = 0; p < probe_total; ++p) {
+            const uint64_t rva = FindNativeRva(kProbeHashes[p]);
+            if (rva == 0 || rva >= m.size) continue;
+            for (const auto& range : m.exec_ranges)
+                if (rva >= range.first && rva < range.second) {
+                    ++m.validated;
+                    break;
+                }
+        }
+        if (!best) {
+            best = &m;
+            continue;
+        }
+        if (m.validated > best->validated ||
+            (m.validated == best->validated &&
+             ((m.console && !best->console) ||
+              (m.console == best->console && m.size > best->size))))
+            best = &m;
+    }
+    if (!best || best->validated == 0) return false;
+
+    g_host.image_base = best->base;
+    g_host.image_size = best->size;
+    g_host.coff_timestamp = best->timestamp;
+    g_host.exec_ranges = best->exec_ranges;
+
+    char msg[384];
+    const int n = std::snprintf(msg, sizeof(msg),
+                                "game image \"%s\" at 0x%llX size 0x%llX: %d/%d probe natives "
+                                "executable%s",
+                                best->name, static_cast<unsigned long long>(best->base),
+                                static_cast<unsigned long long>(best->size), best->validated,
+                                probe_total, best->console ? " (console layout)" : "");
+    if (n > 0)
+        LogLine("[2Fast:INFO ] ", { msg, static_cast<size_t>(n) });
+    return true;
+}
+
+void ProbeImageWithRetry()
+{
+    for (int attempt = 0; attempt < 10; ++attempt) {
+        if (ProbeImage()) return;
+        if (g_host.quit.load(std::memory_order_relaxed)) return;
+        std::this_thread::sleep_for(std::chrono::seconds(1));
+    }
+    const char* msg = "title image not found: natives disabled this session "
+                      "(inject after the game has finished starting)";
+    LogLine("[2Fast:ERROR] ", { msg, std::strlen(msg) });
 }
 
 void ComputeLogPath()
@@ -454,9 +632,10 @@ void WorkerMain()
     using namespace std::chrono;
 
     ComputeLogPath();
-    ProbeImage();
+    ProbeImageWithRetry();
 
-    LogLine("[2Fast:INFO ] ", { "self-host starting, build " FAST_GAME_BUILD, sizeof(FAST_GAME_BUILD) - 1 });
+    constexpr std::string_view kBootLine = "self-host starting, build " FAST_GAME_BUILD;
+    LogLine("[2Fast:INFO ] ", { kBootLine.data(), kBootLine.size() });
 
     const auto boot = fast::vise::plugin_init(&g_host.api);
     if (boot != VISE_OK) {
