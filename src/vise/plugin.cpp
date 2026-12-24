@@ -593,9 +593,14 @@ vise_status_t start(vise::Host host)
 
 }
 
-VISE_PLUGIN_ENTRY(const vise_host_api_v1* api, vise_plugin_info_v1* info)
+namespace fast::vise {
+
+// Shared startup used by both the VISE plugin entry and the standalone
+// self-host DLL (see src/vise/selfhost.cpp). The self-host builds its own
+// vise_host_api_v1 and hands it in here so all menu/gameplay logic is reused.
+vise_status_t plugin_init(const vise_host_api_v1* api)
 {
-    const vise::Host host(api);
+    const ::vise::Host host(api);
     if (const auto status = host.check(); status != VISE_OK) {
         if (api && api->size >= sizeof(*api) && api->abi_major == VISE_ABI_MAJOR)
             host.log(VISE_LOG_ERROR, "2Fast: incompatible host, requires VISE ABI " FAST_VISE_ABI);
@@ -603,8 +608,6 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* api, vise_plugin_info_v1* info)
     }
     if (session.host)
         return VISE_ERR_ALREADY_REGISTERED;
-    if (const auto status = vise::fill_info(info, "2Fast Menu", FAST_VERSION, "Mr2Fast"); status != VISE_OK)
-        return status;
 
     session.host = host;
     if (const auto status = start(host); status != VISE_OK) {
@@ -620,10 +623,24 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* api, vise_plugin_info_v1* info)
     return VISE_OK;
 }
 
-VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* api)
+void plugin_deinit(const vise_host_api_v1* api)
 {
     if (!api || session.host.get() != api)
         return;
     stop();
-    vise::Host(api).log(VISE_LOG_INFO, "2Fast: shutdown");
+    ::vise::Host(api).log(VISE_LOG_INFO, "2Fast: shutdown");
+}
+
+}
+
+VISE_PLUGIN_ENTRY(const vise_host_api_v1* api, vise_plugin_info_v1* info)
+{
+    if (const auto status = fast::vise::plugin_init(api); status != VISE_OK)
+        return status;
+    return vise::fill_info(info, "2Fast Menu", FAST_VERSION, "Mr2Fast");
+}
+
+VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* api)
+{
+    fast::vise::plugin_deinit(api);
 }

@@ -1,14 +1,20 @@
-// 2FastLoader.exe — on-demand injector for the 2Fast VISE plugin.
+// 2FastLoader.exe — standalone mid-game injector for 2Fast.dll.
 //
-// VISE only loads a native plugin live through its directory watch
-// (enable_plugin_watch = true in vise.ini). This tool stages 2Fast.asi into
-// the watched plugins folder so the running game picks it up without a
-// restart, and can eject it or report VISE core status. It talks to the game
-// process directly (no VISE SDK linkage) by resolving vise_core.dll exports
-// from the on-disk PE and calling them via CreateRemoteThread.
+// Classic LoadLibrary injection, no VISE runtime involved:
+//   1. Find the running game process (vodka.exe, or a pid/exe name you pass).
+//   2. VirtualAllocEx a path in the game, WriteProcessMemory the DLL path.
+//   3. Resolve LoadLibraryW inside the GAME (kernel32 base + rva) so it is valid
+//      in the remote address space regardless of per-process ASLR.
+//   4. CreateRemoteThread(LoadLibraryW, path) mid-game. The DLL's DllMain then
+//      self-installs its own host and overlay — nothing else is required.
 //
-// Run it next to vise_core.dll, or from anywhere: without one beside the exe it
-// falls back to the AmericasLauncher VISE release root.
+// Usage:
+//   2FastLoader.exe                  inject 2Fast.dll into the game
+//   2FastLoader.exe <pid|name>       inject into a specific process
+//   2FastLoader.exe inject <dll>     inject a specific DLL path
+//   2FastLoader.exe eject            FreeLibrary the injected 2Fast.dll
+//   2FastLoader.exe status           report whether the DLL is loaded
+//   2FastLoader.exe --help           this text
 
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -19,469 +25,309 @@
 #include <windows.h>
 #include <tlhelp32.h>
 
-#include <algorithm>
-#include <cctype>
 #include <cstdint>
 #include <cstdio>
-#include <cstdlib>
-#include <cstring>
-#include <fstream>
 #include <string>
 #include <vector>
 #include <filesystem>
 
 namespace {
 
-// Mirrors vise_core_status_info_t (core_runtime.h). Must stay 40 bytes.
-struct ViseStatus {
-    std::uint32_t size;
-    std::int32_t state;
-    std::uint32_t loaded_plugins;
-    std::uint32_t failed_plugins;
-    std::uint64_t matched_image_base;
-    std::uint64_t tick_count;
-    std::uint32_t luau_watch_active;
-    std::uint32_t reserved;
-};
-static_assert(sizeof(ViseStatus) == 40, "vise_core_status_info_t layout changed");
+// Process name we look for by default; the user's GTA VI build here is vodka.exe.
+const wchar_t* kDefaultTarget = L"vodka.exe";
+const wchar_t* kInjectedDll = L"2Fast.dll";
 
-const char* StateName(std::int32_t s) {
-    switch (s) {
-        case 0: return "STOPPED";
-        case 1: return "WAITING_FOR_IMAGE";
-        case 2: return "ACTIVE";
-        case 3: return "FAILED";
-        default: return "UNKNOWN";
-    }
-}
-
-std::string WtoA(const std::wstring& w) {
-    if (w.empty()) return {};
-    int n = ::WideCharToMultiByte(CP_UTF8, 0, w.c_str(), static_cast<int>(w.size()), nullptr, 0, nullptr, nullptr);
-    if (n <= 0) return {};
-    std::string s(static_cast<size_t>(n), '\0');
-    ::WideCharToMultiByte(CP_UTF8, 0, w.c_str(), static_cast<int>(w.size()), s.data(), n, nullptr, nullptr);
-    return s;
-}
-
-std::wstring GetExeDir() {
-    wchar_t buf[4096];
-    DWORD n = ::GetModuleFileNameW(nullptr, buf, static_cast<DWORD>(4096));
+std::wstring GetExeDir()
+{
+    wchar_t buf[4096] = {};
+    const DWORD n = GetModuleFileNameW(nullptr, buf, 4096);
     if (n == 0) return {};
     return std::filesystem::path(buf).parent_path().wstring();
 }
 
-bool FileExists(const std::wstring& p) {
+bool FileExists(const std::wstring& p)
+{
     std::error_code ec;
     return std::filesystem::exists(p, ec) && !std::filesystem::is_directory(p, ec);
 }
 
-// The loader normally lives next to vise_core.dll (the VISE release root). When
-// it is run from anywhere else - e.g. D:\cheeze\2Fast - fall back to the
-// AmericasLauncher VISE release root so it keeps working from any folder.
-std::filesystem::path ResolveRoot() {
-    std::filesystem::path root = std::wstring(GetExeDir());
-    if (FileExists((root / L"vise_core.dll").wstring()))
-        return root;
-    if (const wchar_t* local = ::_wgetenv(L"LOCALAPPDATA")) {
-        std::filesystem::path fallback = std::filesystem::path(local) /
-                                         L"AmericasLauncher" / L"sources" / L"vodka" / L"target" / L"release";
-        if (FileExists((fallback / L"vise_core.dll").wstring())) {
-            std::printf("[2FastLoader] not next to VISE; using release root: %s\n", WtoA(fallback.wstring()).c_str());
-            return fallback;
-        }
+// Enumerate process ids + exe names.
+std::vector<std::pair<DWORD, std::wstring>> ListProcesses()
+{
+    std::vector<std::pair<DWORD, std::wstring>> out;
+    const HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snap == INVALID_HANDLE_VALUE) return out;
+    PROCESSENTRY32W pe{};
+    pe.dwSize = sizeof(pe);
+    if (Process32FirstW(snap, &pe)) {
+        do {
+            out.emplace_back(pe.th32ProcessID, pe.szExeFile);
+        } while (Process32NextW(snap, &pe));
     }
-    return root;
+    CloseHandle(snap);
+    return out;
 }
 
-// Resolve an export RVA from the on-disk PE (no LoadLibrary side effects).
-bool FindExportRva(const std::wstring& dllPath, const char* name, std::uint32_t* outRva) {
-    HANDLE h = ::CreateFileW(dllPath.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
-                             nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (h == INVALID_HANDLE_VALUE) return false;
-    LARGE_INTEGER sz{};
-    if (!::GetFileSizeEx(h, &sz) || sz.QuadPart <= 0 || sz.QuadPart > 0x40000000) {
-        ::CloseHandle(h);
-        return false;
-    }
-    std::vector<unsigned char> buf(static_cast<size_t>(sz.QuadPart));
-    DWORD read = 0;
-    if (!::ReadFile(h, buf.data(), static_cast<DWORD>(sz.QuadPart), &read, nullptr) ||
-        read != static_cast<DWORD>(sz.QuadPart)) {
-        ::CloseHandle(h);
-        return false;
-    }
-    ::CloseHandle(h);
-
-    const unsigned char* base = buf.data();
-    const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
-    if (dos->e_magic != IMAGE_DOS_SIGNATURE) return false;
-    const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS64*>(base + dos->e_lfanew);
-    if (nt->Signature != IMAGE_NT_SIGNATURE) return false;
-    if (nt->OptionalHeader.Magic != IMAGE_NT_OPTIONAL_HDR64_MAGIC) return false;
-
-    const auto& expDir = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXPORT];
-    if (expDir.VirtualAddress == 0 || expDir.Size == 0) return false;
-
-    auto rvaToOffset = [&](std::uint32_t rva) -> std::uint32_t {
-        const auto* sections = IMAGE_FIRST_SECTION(nt);
-        for (WORD i = 0; i < nt->FileHeader.NumberOfSections; ++i) {
-            const auto& s = sections[i];
-            const DWORD span = s.Misc.VirtualSize > s.SizeOfRawData ? s.Misc.VirtualSize : s.SizeOfRawData;
-            if (rva >= s.VirtualAddress && rva < s.VirtualAddress + span)
-                return rva - s.VirtualAddress + s.PointerToRawData;
-        }
-        return 0;
-    };
-
-    const std::uint32_t expOff = rvaToOffset(expDir.VirtualAddress);
-    if (!expOff) return false;
-    const auto* exp = reinterpret_cast<const IMAGE_EXPORT_DIRECTORY*>(base + expOff);
-    const std::uint32_t namePtrOff = rvaToOffset(exp->AddressOfNames);
-    const std::uint32_t addrOff = rvaToOffset(exp->AddressOfFunctions);
-    const std::uint32_t ordOff = rvaToOffset(exp->AddressOfNameOrdinals);
-    if (!namePtrOff || !addrOff || !ordOff) return false;
-
-    for (DWORD i = 0; i < exp->NumberOfNames; ++i) {
-        std::uint32_t nameRva = 0;
-        std::memcpy(&nameRva, base + namePtrOff + i * 4, sizeof(nameRva));
-        const std::uint32_t nameOff = rvaToOffset(nameRva);
-        if (!nameOff) continue;
-        if (std::strcmp(reinterpret_cast<const char*>(base + nameOff), name) == 0) {
-            WORD ordinal = 0;
-            std::memcpy(&ordinal, base + ordOff + i * 2, sizeof(ordinal));
-            const std::uint32_t idx =
-                static_cast<std::uint32_t>(static_cast<long>(ordinal) - static_cast<long>(exp->Base));
-            std::uint32_t funcRva = 0;
-            std::memcpy(&funcRva, base + addrOff + idx * 4, sizeof(funcRva));
-            *outRva = funcRva;
-            return true;
-        }
-    }
-    return false;
-}
-
-struct Target {
-    DWORD pid = 0;
-    std::uintptr_t viseBase = 0;
-    std::wstring procName;
-};
-
-// Find the process hosting vise_core.dll; prefer game_scarlett_master.exe.
-bool FindTarget(Target* out) {
-    bool found = false;
-    Target best{};
-    HANDLE snap = ::CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-    if (snap == INVALID_HANDLE_VALUE) return false;
-    PROCESSENTRY32W pe{sizeof(pe)};
-    for (BOOL ok = ::Process32FirstW(snap, &pe); ok; ok = ::Process32NextW(snap, &pe)) {
-        const DWORD pid = pe.th32ProcessID;
-        HANDLE msnap = ::CreateToolhelp32Snapshot(TH32CS_SNAPMODULE | TH32CS_SNAPMODULE32, pid);
-        if (msnap == INVALID_HANDLE_VALUE) continue;
-        MODULEENTRY32W me{sizeof(me)};
-        for (BOOL ok2 = ::Module32FirstW(msnap, &me); ok2; ok2 = ::Module32NextW(msnap, &me)) {
-            if (::lstrcmpiW(me.szModule, L"vise_core.dll") == 0) {
-                Target t;
-                t.pid = pid;
-                t.viseBase = reinterpret_cast<std::uintptr_t>(me.modBaseAddr);
-                t.procName = pe.szExeFile;
-                if (!found || ::lstrcmpiW(pe.szExeFile, L"game_scarlett_master.exe") == 0) {
-                    best = t;
-                    found = true;
-                }
+// Base address of a named module inside the target process. Uses the module list
+// so it works cross-process without attaching a debugger.
+DWORD64 GetTargetModuleBase(DWORD pid, const std::wstring& moduleName)
+{
+    const HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE | TH32CS_SNAPMODULE32, pid);
+    if (snap == INVALID_HANDLE_VALUE) return 0;
+    MODULEENTRY32W me{};
+    me.dwSize = sizeof(me);
+    DWORD64 base = 0;
+    if (Module32FirstW(snap, &me)) {
+        do {
+            if (_wcsicmp(me.szModule, moduleName.c_str()) == 0) {
+                base = reinterpret_cast<DWORD64>(me.modBaseAddr);
                 break;
             }
+        } while (Module32NextW(snap, &me));
+    }
+    CloseHandle(snap);
+    return base;
+}
+
+// Convert a wide path to a heap-allocated null-terminated UTF-16 buffer.
+wchar_t* ToWAlloc(const std::wstring& s)
+{
+    wchar_t* buf = new wchar_t[s.size() + 1];
+    std::wstring copy = s;
+    wmemcpy(buf, copy.c_str(), copy.size() + 1);
+    return buf;
+}
+
+// Resolve an export's address inside the TARGET by using the loader's export rva
+// added to the target's module base. Works even when ASLR gives each process a
+// different kernel32 base, because both load the same on-disk kernel32.dll.
+DWORD64 ResolveTargetExport(DWORD pid, const std::wstring& module, const char* exportName)
+{
+    const HMODULE localMod = GetModuleHandleW(module.c_str());
+    if (!localMod) return 0;
+    const auto localProc = GetProcAddress(localMod, exportName);
+    if (!localProc) return 0;
+    const auto targetBase = GetTargetModuleBase(pid, module);
+    if (targetBase == 0) return 0;
+    const auto rva = reinterpret_cast<DWORD64>(localProc) - reinterpret_cast<DWORD64>(localMod);
+    return targetBase + rva;
+}
+
+// Run one function in the target and wait for it. param is caller-owned memory.
+bool RemoteCall(DWORD pid, DWORD64 procAddr, DWORD64 param, DWORD* outExitCode)
+{
+    const HANDLE hProc = OpenProcess(PROCESS_ALL_ACCESS, FALSE, pid);
+    if (!hProc) return false;
+    const HANDLE thread = CreateRemoteThread(hProc, nullptr, 0,
+                                             reinterpret_cast<LPTHREAD_START_ROUTINE>(procAddr),
+                                             reinterpret_cast<LPVOID>(param), 0, nullptr);
+    bool ok = false;
+    if (thread) {
+        WaitForSingleObject(thread, INFINITE);
+        if (outExitCode) {
+            DWORD code = 0;
+            GetExitCodeThread(thread, &code);
+            *outExitCode = code;
         }
-        ::CloseHandle(msnap);
+        ok = true;
+        CloseHandle(thread);
     }
-    ::CloseHandle(snap);
-    if (found) {
-        *out = best;
-        return true;
-    }
-    return false;
+    CloseHandle(hProc);
+    return ok;
 }
 
-HANDLE OpenTarget(DWORD pid) {
-    HANDLE h = ::OpenProcess(PROCESS_ALL_ACCESS, FALSE, pid);
-    if (h) return h;
-    const DWORD desired = PROCESS_CREATE_THREAD | PROCESS_VM_OPERATION | PROCESS_VM_WRITE |
-                          PROCESS_VM_READ | PROCESS_QUERY_INFORMATION | SYNCHRONIZE;
-    return ::OpenProcess(desired, FALSE, pid);
+// Find the game process: exact exe-name match, else a "Grand Theft Auto" window.
+DWORD FindGameProcess()
+{
+    for (const auto& [pid, name] : ListProcesses()) {
+        if (_wcsicmp(name.c_str(), kDefaultTarget) == 0) return pid;
+    }
+    // Fallback: search top-level windows for the GTA title.
+    struct FindData { DWORD pid = 0; };
+    FindData fd;
+    EnumWindows(
+        [](HWND hwnd, LPARAM lp) -> BOOL {
+            auto* d = reinterpret_cast<FindData*>(lp);
+            wchar_t title[256] = {};
+            GetWindowTextW(hwnd, title, 256);
+            if (wcsstr(title, L"Grand Theft Auto")) {
+                DWORD pid = 0;
+                GetWindowThreadProcessId(hwnd, &pid);
+                d->pid = pid;
+                return FALSE; // stop enumeration
+            }
+            return TRUE;
+        },
+        reinterpret_cast<LPARAM>(&fd));
+    return fd.pid;
 }
 
-// ---- remote calls (x64: single calling convention, arg via RCX) ----
-
-bool CallGetStatus(HANDLE hProc, std::uintptr_t func, ViseStatus* out) {
-    LPVOID remote = ::VirtualAllocEx(hProc, nullptr, 64, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
-    if (!remote) return false;
-    ViseStatus in{};
-    in.size = sizeof(ViseStatus); // request the full struct
-    if (!::WriteProcessMemory(hProc, remote, &in, sizeof(in), nullptr)) {
-        ::VirtualFree(remote, 0, MEM_RELEASE);
-        return false;
-    }
-    HANDLE th = ::CreateRemoteThread(hProc, nullptr, 0,
-                                     reinterpret_cast<LPTHREAD_START_ROUTINE>(func), remote, 0, nullptr);
-    if (!th) {
-        ::VirtualFree(remote, 0, MEM_RELEASE);
-        return false;
-    }
-    ::WaitForSingleObject(th, 8000);
-    DWORD ec = 0;
-    ::GetExitCodeThread(th, &ec);
-    ::CloseHandle(th);
-    if (ec != 1) {
-        ::VirtualFree(remote, 0, MEM_RELEASE);
-        return false;
-    }
-    ViseStatus got{};
-    ::ReadProcessMemory(hProc, remote, &got, sizeof(got), nullptr);
-    ::VirtualFree(remote, 0, MEM_RELEASE);
-    *out = got;
-    return true;
-}
-
-bool CallReloadPlugin(HANDLE hProc, std::uintptr_t func, const char* name) {
-    const SIZE_T len = std::strlen(name) + 1;
-    LPVOID remote = ::VirtualAllocEx(hProc, nullptr, len, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
-    if (!remote) return false;
-    ::WriteProcessMemory(hProc, remote, name, len, nullptr);
-    HANDLE th = ::CreateRemoteThread(hProc, nullptr, 0,
-                                     reinterpret_cast<LPTHREAD_START_ROUTINE>(func), remote, 0, nullptr);
-    if (!th) {
-        ::VirtualFree(remote, 0, MEM_RELEASE);
-        return false;
-    }
-    ::WaitForSingleObject(th, 8000);
-    DWORD ec = 0;
-    ::GetExitCodeThread(th, &ec);
-    ::CloseHandle(th);
-    ::VirtualFree(remote, 0, MEM_RELEASE);
-    return ec == 1; // 1 = queued
-}
-
-bool CallReloadableCount(HANDLE hProc, std::uintptr_t func, std::uint32_t* out) {
-    HANDLE th = ::CreateRemoteThread(hProc, nullptr, 0,
-                                     reinterpret_cast<LPTHREAD_START_ROUTINE>(func), nullptr, 0, nullptr);
-    if (!th) return false;
-    ::WaitForSingleObject(th, 8000);
-    DWORD ec = 0;
-    ::GetExitCodeThread(th, &ec);
-    ::CloseHandle(th);
-    *out = ec;
-    return true;
-}
-
-// ---- vise.ini enable_plugin_watch check ----
-
-bool WatchEnabled(const std::wstring& viseIni) {
-    std::ifstream f(viseIni);
-    if (!f) return false;
-    std::string line;
-    bool inVise = false;
-    while (std::getline(f, line)) {
-        const size_t a = line.find_first_not_of(" \t");
-        if (a == std::string::npos) continue;
-        const size_t b = line.find_last_not_of(" \t\r");
-        line = line.substr(a, b - a + 1);
-        if (line[0] == '#' || line[0] == ';') continue;
-        if (line.front() == '[') {
-            inVise = (line.size() >= 6 && line.compare(0, 6, "[vise]") == 0);
-            continue;
-        }
-        if (!inVise) continue;
-        const size_t eq = line.find('=');
-        if (eq == std::string::npos) continue;
-        std::string key = line.substr(0, eq);
-        std::string val = line.substr(eq + 1);
-        auto trim = [](std::string& s) {
-            const size_t x = s.find_first_not_of(" \t");
-            const size_t y = s.find_last_not_of(" \t");
-            s = (x == std::string::npos) ? std::string() : s.substr(x, y - x + 1);
-        };
-        trim(key);
-        trim(val);
-        std::transform(val.begin(), val.end(), val.begin(),
-                       [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-        if (key == "enable_plugin_watch")
-            return val == "true" || val == "1" || val == "yes" || val == "on";
-    }
-    return false;
-}
-
-void PrintUsage() {
-    std::printf(
-        "2FastLoader - inject 2Fast into the running game on demand.\n"
-        "\n"
-        "Usage:\n"
-        "  2FastLoader.exe [inject] [source.asi]   stage 2Fast.asi into plugins\\ (watch loads it)\n"
-        "  2FastLoader.exe eject                    move plugins\\2Fast.asi back to plugins\\.disabled\\\n"
-        "  2FastLoader.exe status                   report VISE core status + 2Fast file state\n"
-        "  2FastLoader.exe --help                   show this\n"
-        "\n"
-        "Run it next to vise_core.dll, or from anywhere: without one beside the\n"
-        "exe it falls back to the AmericasLauncher VISE release root.\n"
-        "Live injection needs enable_plugin_watch = true in vise.ini.\n");
-}
-
-int DoInject(const std::filesystem::path& root, const std::wstring& sourceAsi) {
-    const auto pluginsDir = root / L"plugins";
-    const auto disabledDir = pluginsDir / L".disabled";
-    const auto liveAsi = pluginsDir / L"2Fast.asi";
-    const auto stagedAsi = disabledDir / L"2Fast.asi";
-    const auto viseIni = root / L"vise.ini";
-    const auto viseCore = root / L"vise_core.dll";
-
-    std::error_code ec;
-    std::filesystem::create_directories(disabledDir, ec);
-
-    std::wstring src = sourceAsi.empty() ? stagedAsi.wstring() : sourceAsi;
-    if (!FileExists(src)) {
-        std::printf("[2FastLoader] source not found: %s\n", WtoA(src).c_str());
-        std::printf("           build 2Fast.asi or pass a path: 2FastLoader.exe inject <path>\n");
-        return 1;
-    }
-
-    Target t;
-    const bool gameRunning = FindTarget(&t);
-
-    if (!::CopyFileW(src.c_str(), liveAsi.c_str(), FALSE)) {
-        std::printf("[2FastLoader] copy failed (%lu).\n", ::GetLastError());
-        return 1;
-    }
-    std::printf("[2FastLoader] staged 2Fast.asi -> plugins\\2Fast.asi\n");
-
-    if (!gameRunning) {
-        std::printf("[2FastLoader] game isn't running; 2Fast will load when it starts.\n");
+int DoStatus(DWORD pid)
+{
+    const DWORD64 base = GetTargetModuleBase(pid, kInjectedDll);
+    if (base) {
+        std::printf("[2FastLoader] %ls is loaded in pid %lu at 0x%llX\n", kInjectedDll, pid, base);
         return 0;
     }
-    std::printf("[2FastLoader] game pid %lu (%s), vise_core at 0x%llX\n", t.pid,
-                WtoA(t.procName).c_str(), static_cast<unsigned long long>(t.viseBase));
+    std::printf("[2FastLoader] %ls is NOT loaded in pid %lu\n", kInjectedDll, pid);
+    return 1;
+}
 
-    const bool watch = WatchEnabled(viseIni);
-    if (!watch) {
-        std::printf("[2FastLoader] WARNING: enable_plugin_watch is not true in vise.ini.\n"
-                    "                    Add 'enable_plugin_watch = true' under [vise] and restart the\n"
-                    "                    game, otherwise dropped plugins won't load live.\n");
+int DoEject(DWORD pid)
+{
+    const DWORD64 base = GetTargetModuleBase(pid, kInjectedDll);
+    if (!base) {
+        std::printf("[2FastLoader] %ls not loaded in pid %lu; nothing to eject\n", kInjectedDll, pid);
+        return 1;
+    }
+    const DWORD64 freeLibrary = ResolveTargetExport(pid, L"kernel32.dll", "FreeLibrary");
+    if (!freeLibrary) {
+        std::printf("[2FastLoader] could not resolve FreeLibrary in pid %lu\n", pid);
+        return 1;
+    }
+    DWORD exitCode = 0;
+    if (!RemoteCall(pid, freeLibrary, base, &exitCode)) {
+        std::printf("[2FastLoader] CreateRemoteThread(FreeLibrary) failed (%lu)\n", GetLastError());
+        return 1;
+    }
+    std::printf("[2FastLoader] ejected %ls from pid %lu (FreeLibrary=0x%llX, ret=%lu)\n",
+                kInjectedDll, pid, freeLibrary, exitCode);
+    return 0;
+}
+
+int DoInject(DWORD pid, const std::wstring& dllPath)
+{
+    if (!FileExists(dllPath)) {
+        std::printf("[2FastLoader] DLL not found: %ls\n", dllPath.c_str());
+        return 1;
     }
 
-    std::uint32_t statusRva = 0;
-    FindExportRva(viseCore.wstring(), "vise_core_get_status", &statusRva);
-
-    HANDLE hProc = OpenTarget(t.pid);
+    const HANDLE hProc = OpenProcess(PROCESS_ALL_ACCESS, FALSE, pid);
     if (!hProc) {
-        std::printf("[2FastLoader] copied, but couldn't open the game process to verify.\n");
-        return 0;
-    }
-
-    // Give the watch time to settle (300ms) and load the plugin.
-    ::Sleep(1500);
-
-    if (statusRva) {
-        ViseStatus st{};
-        if (CallGetStatus(hProc, t.viseBase + statusRva, &st)) {
-            std::printf("[2FastLoader] VISE state=%s loaded=%u failed=%u ticks=%llu\n",
-                        StateName(st.state), st.loaded_plugins, st.failed_plugins,
-                        static_cast<unsigned long long>(st.tick_count));
-        } else {
-            std::printf("[2FastLoader] get_status call failed.\n");
-        }
-    }
-    ::CloseHandle(hProc);
-    std::printf("[2FastLoader] done. Open the in-game menu to confirm 2Fast.\n");
-    return 0;
-}
-
-int DoEject(const std::filesystem::path& root) {
-    const auto pluginsDir = root / L"plugins";
-    const auto disabledDir = pluginsDir / L".disabled";
-    const auto liveAsi = pluginsDir / L"2Fast.asi";
-    const auto stagedAsi = disabledDir / L"2Fast.asi";
-
-    std::error_code ec;
-    std::filesystem::create_directories(disabledDir, ec);
-
-    if (!FileExists(liveAsi)) {
-        std::printf("[2FastLoader] 2Fast.asi isn't in plugins\\ - already ejected (or never injected).\n");
-        return 0;
-    }
-    if (!::MoveFileExW(liveAsi.c_str(), stagedAsi.c_str(), MOVEFILE_REPLACE_EXISTING)) {
-        std::printf("[2FastLoader] move failed (%lu).\n", ::GetLastError());
-        return 1;
-    }
-    std::printf("[2FastLoader] ejected: plugins\\2Fast.asi -> plugins\\.disabled\\2Fast.asi\n");
-    std::printf("[2FastLoader] note: it stays loaded until you restart the game; it won't auto-load next boot.\n");
-    return 0;
-}
-
-int DoStatus(const std::filesystem::path& root) {
-    const auto pluginsDir = root / L"plugins";
-    const auto liveAsi = pluginsDir / L"2Fast.asi";
-    const auto stagedAsi = pluginsDir / L".disabled" / L"2Fast.asi";
-    const auto viseCore = root / L"vise_core.dll";
-    const auto viseIni = root / L"vise.ini";
-
-    std::printf("[2FastLoader] 2Fast.asi: %s\n",
-                FileExists(liveAsi)   ? "in plugins\\ (live)"
-                : FileExists(stagedAsi) ? "in plugins\\.disabled\\ (staged/off)"
-                                        : "not found");
-    std::printf("[2FastLoader] enable_plugin_watch: %s\n", WatchEnabled(viseIni) ? "true" : "not enabled");
-
-    Target t;
-    if (!FindTarget(&t)) {
-        std::printf("[2FastLoader] game isn't running (no process hosts vise_core.dll).\n");
-        return 0;
-    }
-    std::printf("[2FastLoader] game pid %lu (%s)\n", t.pid, WtoA(t.procName).c_str());
-
-    std::uint32_t statusRva = 0, countRva = 0;
-    FindExportRva(viseCore.wstring(), "vise_core_get_status", &statusRva);
-    FindExportRva(viseCore.wstring(), "vise_core_get_reloadable_plugin_count", &countRva);
-
-    HANDLE hProc = OpenTarget(t.pid);
-    if (!hProc) {
-        std::printf("[2FastLoader] couldn't open the process.\n");
+        std::printf("[2FastLoader] OpenProcess(%lu) failed (%lu); try running as admin\n",
+                    pid, GetLastError());
         return 1;
     }
 
-    if (statusRva) {
-        ViseStatus st{};
-        if (CallGetStatus(hProc, t.viseBase + statusRva, &st)) {
-            std::printf("[2FastLoader] VISE state=%s loaded=%u failed=%u image_base=0x%llX ticks=%llu luau_watch=%u\n",
-                        StateName(st.state), st.loaded_plugins, st.failed_plugins,
-                        static_cast<unsigned long long>(st.matched_image_base),
-                        static_cast<unsigned long long>(st.tick_count), st.luau_watch_active);
-        } else {
-            std::printf("[2FastLoader] get_status failed.\n");
-        }
+    // If already loaded, do nothing (idempotent).
+    if (GetTargetModuleBase(pid, kInjectedDll) != 0) {
+        std::printf("[2FastLoader] %ls already loaded in pid %lu\n", kInjectedDll, pid);
+        CloseHandle(hProc);
+        return 0;
     }
-    if (countRva) {
-        std::uint32_t n = 0;
-        if (CallReloadableCount(hProc, t.viseBase + countRva, &n))
-            std::printf("[2FastLoader] reloadable plugins: %u\n", n);
+
+    // Resolve LoadLibraryW inside the game (rva trick, ASLR-safe).
+    const DWORD64 loadLibrary = ResolveTargetExport(pid, L"kernel32.dll", "LoadLibraryW");
+    if (!loadLibrary) {
+        std::printf("[2FastLoader] could not resolve LoadLibraryW in pid %lu\n", pid);
+        CloseHandle(hProc);
+        return 1;
     }
-    ::CloseHandle(hProc);
+
+    // Allocate room for the wide path in the game and write it.
+    const std::wstring wpath = dllPath;
+    const SIZE_T pathBytes = (wpath.size() + 1) * sizeof(wchar_t);
+    void* remote = VirtualAllocEx(hProc, nullptr, pathBytes, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+    if (!remote) {
+        std::printf("[2FastLoader] VirtualAllocEx failed (%lu)\n", GetLastError());
+        CloseHandle(hProc);
+        return 1;
+    }
+    wchar_t* payload = ToWAlloc(wpath);
+    if (!WriteProcessMemory(hProc, remote, payload, pathBytes, nullptr)) {
+        std::printf("[2FastLoader] WriteProcessMemory failed (%lu)\n", GetLastError());
+        delete[] payload;
+        VirtualFreeEx(hProc, remote, 0, MEM_RELEASE);
+        CloseHandle(hProc);
+        return 1;
+    }
+
+    // Fire LoadLibraryW in the game.
+    const HANDLE thread = CreateRemoteThread(hProc, nullptr, 0,
+                                             reinterpret_cast<LPTHREAD_START_ROUTINE>(loadLibrary),
+                                             remote, 0, nullptr);
+    if (!thread) {
+        std::printf("[2FastLoader] CreateRemoteThread failed (%lu)\n", GetLastError());
+        delete[] payload;
+        VirtualFreeEx(hProc, remote, 0, MEM_RELEASE);
+        CloseHandle(hProc);
+        return 1;
+    }
+    WaitForSingleObject(thread, INFINITE);
+    DWORD exitCode = 0;
+    GetExitCodeThread(thread, &exitCode);
+    CloseHandle(thread);
+
+    delete[] payload;
+    VirtualFreeEx(hProc, remote, 0, MEM_RELEASE);
+    CloseHandle(hProc);
+
+    if (exitCode == 0) {
+        std::printf("[2FastLoader] LoadLibraryW returned 0 (DLL load failed)\n");
+        return 1;
+    }
+    std::printf("[2FastLoader] injected %ls into pid %lu (LoadLibrary=0x%llX)\n",
+                kInjectedDll, pid, static_cast<DWORD64>(exitCode));
     return 0;
+}
+
+void PrintUsage()
+{
+    std::printf("2FastLoader — inject 2Fast.dll into the running game mid-game\n\n"
+                "  2FastLoader.exe                inject into the game\n"
+                "  2FastLoader.exe <pid|name>     inject into a specific process\n"
+                "  2FastLoader.exe inject <dll>   inject a specific DLL path\n"
+                "  2FastLoader.exe eject          unload the injected DLL\n"
+                "  2FastLoader.exe status         report load state\n");
 }
 
 } // namespace
 
-int wmain(int argc, wchar_t** argv) {
-    const std::filesystem::path root = ResolveRoot();
+int wmain(int argc, wchar_t** argv)
+{
     std::wstring command = argc > 1 ? argv[1] : L"inject";
-    std::wstring sourceAsi = argc > 2 ? argv[2] : L"";
+    std::wstring arg2 = argc > 2 ? argv[2] : L"";
 
     if (command == L"--help" || command == L"-h" || command == L"help") {
         PrintUsage();
         return 0;
     }
-    if (command == L"status") return DoStatus(root);
-    if (command == L"eject") return DoEject(root);
-    if (command == L"inject") return DoInject(root, sourceAsi);
-    if (FileExists(command)) return DoInject(root, command);
 
-    std::printf("[2FastLoader] unknown command: %s\n", WtoA(command).c_str());
-    PrintUsage();
-    return 1;
+    // Default DLL: 2Fast.dll beside the loader.
+    std::wstring dllPath = (std::filesystem::path(GetExeDir()) / kInjectedDll).wstring();
+
+    // Determine the target pid.
+    DWORD pid = 0;
+    std::wstring target;
+
+    if (command == L"inject" || command == L"eject" || command == L"status") {
+        // Bare command -> default game; optional explicit pid/name in arg2.
+        target = arg2.empty() ? std::wstring(kDefaultTarget) : arg2;
+    } else {
+        // First arg is a direct target (pid or exe name); default action = inject.
+        target = command;
+        command = L"inject";
+        dllPath = arg2.empty() ? dllPath : arg2;
+    }
+
+    // Resolve target to a pid.
+    bool numeric = !target.empty();
+    for (wchar_t c : target) if (c < L'0' || c > L'9') { numeric = false; break; }
+    if (numeric) {
+        pid = static_cast<DWORD>(std::wcstoul(target.c_str(), nullptr, 10));
+    } else {
+        for (const auto& [p, name] : ListProcesses()) {
+            if (_wcsicmp(name.c_str(), target.c_str()) == 0) { pid = p; break; }
+        }
+        if (pid == 0) pid = FindGameProcess();
+    }
+
+    if (pid == 0) {
+        std::printf("[2FastLoader] no game process found (looked for %ls)\n", target.c_str());
+        return 1;
+    }
+
+    if (command == L"status") return DoStatus(pid);
+    if (command == L"eject") return DoEject(pid);
+    return DoInject(pid, dllPath);
 }

@@ -144,6 +144,21 @@ add_library(Fast MODULE src/vise/buttons.cpp)
 target_link_libraries(Fast PRIVATE fast_core fast_windows)
 set_target_properties(Fast PROPERTIES PREFIX "" OUTPUT_NAME "2Fast" SUFFIX ".asi")
 
+# Standalone self-host DLL. Implements our own vise_host_api_v1 (no VISE host in
+# process), reuses fast_core (menu/gameplay) + fast_windows, and adds the
+# self-host worker thread and the CPU-framebuffer overlay renderer. Injected
+# mid-game by 2FastLoader.exe via CreateRemoteThread(LoadLibraryW).
+add_library(fast_selfhost MODULE
+    src/vise/selfhost.cpp
+    src/vise/renderer.cpp
+    src/vise/buttons.cpp
+)
+target_link_libraries(fast_selfhost PRIVATE fast_core fast_windows user32 gdi32)
+target_compile_definitions(fast_selfhost PRIVATE FAST_VERSION="${PROJECT_VERSION}"
+    FAST_VISE_ABI_MAJOR=${FAST_VISE_ABI_MAJOR} FAST_VISE_ABI_MINOR=${FAST_VISE_ABI_MINOR}
+    FAST_VISE_ABI="${FAST_VISE_ABI_MAJOR}.${FAST_VISE_ABI_MINOR}" FAST_GAME_BUILD="${FAST_GAME_BUILD}")
+set_target_properties(fast_selfhost PROPERTIES PREFIX "" OUTPUT_NAME "2Fast" SUFFIX ".dll")
+
 # Standalone on-demand injector. Pure Win32, no VISE SDK linkage; talks to the
 # running game by resolving vise_core.dll exports and calling them remotely.
 add_executable(fast_loader src/loader/loader.cpp)
