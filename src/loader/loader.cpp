@@ -1,7 +1,8 @@
 // 2FastLoader.exe — standalone mid-game injector for 2Fast.dll.
 //
 // Classic LoadLibrary injection, no VISE runtime involved:
-//   1. Find the running game process (vodka.exe, or a pid/exe name you pass).
+//   1. Find the running game process (vodka.exe or game_scarlett_master.exe,
+//      or a pid/exe name you pass).
 //   2. VirtualAllocEx a path in the game, WriteProcessMemory the DLL path.
 //   3. Resolve LoadLibraryW inside the GAME (kernel32 base + rva) so it is valid
 //      in the remote address space regardless of per-process ASLR.
@@ -42,8 +43,8 @@
 
 namespace {
 
-// Process name we look for by default; the user's GTA VI build here is vodka.exe.
-const wchar_t* kDefaultTarget = L"vodka.exe";
+// Known GTA VI process names; the build has run under both names over time.
+const wchar_t* kDefaultTargets[] = {L"vodka.exe", L"game_scarlett_master.exe"};
 const wchar_t* kInjectedDll = L"2Fast.dll";
 
 std::wstring GetExeDir()
@@ -174,13 +175,9 @@ bool RemoteCall(DWORD pid, DWORD64 procAddr, DWORD64 param, DWORD* outExitCode)
     return ok;
 }
 
-// Find the game process: exact exe-name match, else a "Grand Theft Auto" window.
+// Find the game process by its window title when no known exe name is running.
 DWORD FindGameProcess()
 {
-    for (const auto& [pid, name] : ListProcesses()) {
-        if (_wcsicmp(name.c_str(), kDefaultTarget) == 0) return pid;
-    }
-    // Fallback: search top-level windows for the GTA title.
     struct FindData { DWORD pid = 0; };
     FindData fd;
     EnumWindows(
@@ -424,7 +421,7 @@ int wmain(int argc, wchar_t** argv)
 
     if (command == L"inject" || command == L"eject" || command == L"status" || command == L"watch") {
         // Bare command -> default game; optional explicit pid/name in arg2.
-        target = arg2.empty() ? std::wstring(kDefaultTarget) : arg2;
+        target = arg2;
     } else {
         // First arg is a direct target (pid or exe name); default action = inject.
         target = command;
@@ -434,19 +431,31 @@ int wmain(int argc, wchar_t** argv)
     }
 
     // Resolve target to a pid.
-    bool numeric = !target.empty();
-    for (wchar_t c : target) if (c < L'0' || c > L'9') { numeric = false; break; }
-    if (numeric) {
-        pid = static_cast<DWORD>(std::wcstoul(target.c_str(), nullptr, 10));
+    if (!target.empty()) {
+        bool numeric = true;
+        for (wchar_t c : target) if (c < L'0' || c > L'9') { numeric = false; break; }
+        if (numeric) {
+            pid = static_cast<DWORD>(std::wcstoul(target.c_str(), nullptr, 10));
+        } else {
+            for (const auto& [p, name] : ListProcesses()) {
+                if (_wcsicmp(name.c_str(), target.c_str()) == 0) { pid = p; break; }
+            }
+            if (pid == 0) pid = FindGameProcess();
+        }
     } else {
-        for (const auto& [p, name] : ListProcesses()) {
-            if (_wcsicmp(name.c_str(), target.c_str()) == 0) { pid = p; break; }
+        // Default: try each known game name, then fall back to the window title.
+        for (const wchar_t* candidate : kDefaultTargets) {
+            for (const auto& [p, name] : ListProcesses()) {
+                if (_wcsicmp(name.c_str(), candidate) == 0) { pid = p; break; }
+            }
+            if (pid != 0) break;
         }
         if (pid == 0) pid = FindGameProcess();
     }
 
     if (pid == 0) {
-        std::printf("[2FastLoader] no game process found (looked for %ls)\n", target.c_str());
+        std::printf("[2FastLoader] no game process found (looked for %ls or %ls)\n",
+                    kDefaultTargets[0], kDefaultTargets[1]);
         PauseIfInteractive(argc);
         return 1;
     }
