@@ -13,6 +13,13 @@ using vise::game::Vehicle;
 using vise::NativeHandle;
 using namespace vise::natives;
 
+// Weather selection cycle; order matches weather_name() in result.hpp.
+static constexpr std::uint32_t weather_hashes[] = {
+    vise::game::World::kWeatherSun, vise::game::World::kWeatherHail, vise::game::World::kWeatherRain,
+    vise::game::World::kWeatherSnow, vise::game::World::kWeatherFog, vise::game::World::kWeatherThunder,
+    vise::game::World::kWeatherWind,
+};
+
 static ToolResult current_vehicle(NativeInvoker game, NativeHandle ped, NativeHandle& vehicle) noexcept
 {
     const auto handle = game.try_call<NativeHandle>(PED::GET_VEHICLE_PED_IS_USING, ped, false);
@@ -121,6 +128,25 @@ ToolResult Gameplay::run(vise::Host host, Tool tool, int choice, std::uint64_t n
     case Tool::heal: return heal(game, ped);
     case Tool::clear_wanted: return clear_wanted(host, ped, now);
     case Tool::set_time: return set_time(game, choice);
+    case Tool::place_category: return ToolResult::none;
+    case Tool::weather: {
+        if (choice < 0 || choice >= weather_count)
+            return ToolResult::unavailable;
+        return vise::game::World(game).set_weather(weather_hashes[choice], true)
+            ? ToolResult::weather_set : ToolResult::unavailable;
+    }
+    case Tool::freeze_time: {
+        if (frozen) {
+            frozen = false;
+            return ToolResult::unfrozen;
+        }
+        frozen = true;
+        frozen_hour = (choice >= 0 && choice <= 23) ? choice : 12;
+        frozen_at = now;
+        if (!game.invoke_void(CLOCK::SET_CLOCK_TIME, frozen_hour, 0, 0, false))
+            return ToolResult::unavailable;
+        return ToolResult::frozen;
+    }
     case Tool::waypoint: return travel.to_waypoint(host, ped, now);
     case Tool::location: return travel.to_landmark(host, ped, choice, now);
     case Tool::undo_teleport: return travel.undo(host, ped, now);
@@ -142,6 +168,11 @@ ToolResult Gameplay::run(vise::Host host, Tool tool, int choice, std::uint64_t n
 
 ToolResult Gameplay::update(vise::Host host, std::uint64_t now) noexcept
 {
+    if (frozen && now - frozen_at >= 2000) {
+        frozen_at = now;
+        const NativeInvoker game(host);
+        game.invoke_void(CLOCK::SET_CLOCK_TIME, frozen_hour, 0, 0, false);
+    }
     if (travel.pending())
         return travel.update(host, now);
     if (!player.valid())

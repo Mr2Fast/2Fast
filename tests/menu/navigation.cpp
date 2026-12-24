@@ -1,5 +1,6 @@
 #include "menu/menu.hpp"
 #include "menu/pages/pages.hpp"
+#include "gameplay/travel/landmarks.hpp"
 
 #include <cstdio>
 #include <cstdlib>
@@ -294,9 +295,11 @@ void test_tools()
     menu.handle(Action::back);
     go(menu, 3);
     menu.handle(Action::down);
+    menu.handle(Action::down);
     menu.handle(Action::left);
     command = menu.handle(Action::select);
-    CHECK(command.tool == Tool::location && command.choice == 17);
+    const auto& category = place_categories[menu.place_category];
+    CHECK(command.tool == Tool::location && command.choice == static_cast<int>(category.first + category.count - 1));
     menu.home();
     go(menu, 10);
     CHECK(menu.rows() == 8 && menu.selected().kind == RowKind::binding);

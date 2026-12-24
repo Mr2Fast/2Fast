@@ -198,8 +198,13 @@ Command Menu::choose(const Row& row) noexcept
         return {Command::Kind::give, row.tool, row.vehicle};
     if (row.tool == Tool::teleport_player)
         return {Command::Kind::tool, row.tool, row.vehicle};
-    if (row.tool != Tool::none)
-        return {Command::Kind::tool, row.tool, row.tool == Tool::location ? location : hour};
+    if (row.tool != Tool::none) {
+        const int tool_choice = row.tool == Tool::location
+            ? static_cast<int>(place_categories[place_category].first + location)
+            : row.tool == Tool::weather ? static_cast<int>(weather)
+            : static_cast<int>(hour);
+        return {Command::Kind::tool, row.tool, tool_choice};
+    }
     return {};
 }
 
@@ -216,9 +221,17 @@ void Menu::adjust(const Row& row, int step, bool cycle) noexcept
     if (row.tool == Tool::set_time) {
         hour = static_cast<std::uint8_t>((hour + 24 + step) % 24);
         result = ToolResult::none;
+    } else if (row.tool == Tool::place_category) {
+        place_category = static_cast<std::uint8_t>((place_category + static_cast<int>(place_categories.size()) + step)
+                               % static_cast<int>(place_categories.size()));
+        location = 0;
+        result = ToolResult::none;
     } else if (row.tool == Tool::location) {
-        const auto count = static_cast<int>(landmarks.size());
+        const auto count = static_cast<int>(place_categories[place_category].count);
         location = static_cast<std::uint8_t>((location + count + step) % count);
+        result = ToolResult::none;
+    } else if (row.tool == Tool::weather) {
+        weather = static_cast<std::uint8_t>((weather + weather_count + step) % weather_count);
         result = ToolResult::none;
     } else if (row.setting == Setting::scale || row.setting == Setting::opacity) {
         const bool scale = row.setting == Setting::scale;

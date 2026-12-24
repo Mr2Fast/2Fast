@@ -1,7 +1,9 @@
 #include "gameplay/tools.hpp"
+#include "gameplay/travel/landmarks.hpp"
 #include "world.hpp"
 
 #include <cmath>
+#include <cstddef>
 
 #define CHECK(expression) do { if (!(expression)) { \
     std::fprintf(stderr, "Line %d failed: %s\n", __LINE__, #expression); \
@@ -105,8 +107,13 @@ int main()
 
     world = {};
     gameplay = {};
-    CHECK(gameplay.run(host, Tool::location, 99, 0) == ToolResult::unavailable);
-    CHECK(gameplay.run(host, Tool::location, 6, 0) == ToolResult::checking);
+    int downtown = -1;
+    for (std::size_t i = 0; i < landmarks.size(); ++i)
+        if (landmarks[i].name == "Downtown Tower")
+            downtown = static_cast<int>(i);
+    CHECK(downtown >= 0);
+    CHECK(gameplay.run(host, Tool::location, static_cast<int>(landmarks.size()), 0) == ToolResult::unavailable);
+    CHECK(gameplay.run(host, Tool::location, downtown, 0) == ToolResult::checking);
     CHECK(gameplay.update(host, 7999) == ToolResult::checking && gameplay.progress() == 89);
     CHECK(gameplay.update(host, 8000) == ToolResult::checking);
     CHECK(near(world.position, {-16.9f, -905.f, 185.f}));

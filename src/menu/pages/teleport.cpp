@@ -6,7 +6,7 @@ namespace fast::pages {
 
 PageView teleport_view(const Menu&) noexcept
 {
-    return {"Teleport", 3};
+    return {"Teleport", 4};
 }
 
 Row teleport_row(const Menu& menu, int index) noexcept
@@ -16,9 +16,18 @@ Row teleport_row(const Menu& menu, int index) noexcept
         return {.label = "To waypoint", .icon = Icon::pin, .tool = Tool::waypoint,
                 .note = "Travel to the waypoint on your map."};
     case 1: {
-        Row row{.label = landmarks[menu.location].name, .icon = Icon::globe, .kind = RowKind::choice,
-                .tool = Tool::location, .note = "Use Left or Right to choose a place."};
-        format(row, "%d / %d", menu.location + 1, static_cast<int>(landmarks.size()));
+        const auto& category = place_categories[menu.place_category];
+        Row row{.label = category.name, .icon = Icon::globe, .kind = RowKind::choice,
+                .tool = Tool::place_category, .note = "Use Left or Right to choose a category of places."};
+        format(row, "%d / %d", menu.place_category + 1, static_cast<int>(place_categories.size()));
+        return row;
+    }
+    case 2: {
+        const auto& category = place_categories[menu.place_category];
+        Row row{.label = landmarks[category.first + menu.location].name, .icon = Icon::globe,
+                .kind = RowKind::choice, .tool = Tool::location,
+                .note = "Use Left or Right to choose a place."};
+        format(row, "%d / %d", menu.location + 1, static_cast<int>(category.count));
         return row;
     }
     default:

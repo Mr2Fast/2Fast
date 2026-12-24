@@ -45,6 +45,10 @@ private:
     std::uint64_t check_at = 0;
     bool had_stars = false;
     bool retried = false;
+    // Freezes the in-game clock by re-applying the last set hour every two seconds.
+    bool frozen = false;
+    int frozen_hour = 12;
+    std::uint64_t frozen_at = 0;
 };
 
 }

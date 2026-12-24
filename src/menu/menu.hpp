@@ -33,6 +33,8 @@ struct Menu {
     bool save_failed = false;
     std::uint8_t hour = 12;
     std::uint8_t location = 0;
+    std::uint8_t place_category = 0;
+    std::uint8_t weather = 0;
     ToolResult result = ToolResult::none;
     std::uint8_t progress = 0;
     std::uint16_t spawned = catalog::no_vehicle;

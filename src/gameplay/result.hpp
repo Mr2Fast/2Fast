@@ -8,7 +8,7 @@ namespace fast {
 enum class Tool : std::uint8_t {
     none, repair, wash, clear_wanted, set_time, waypoint, location, undo_teleport,
     teleport_player, dump_server, give_weapon, give_all_weapons, give_item, give_all_items,
-    heal
+    heal, place_category, weather, freeze_time
 };
 
 enum class ToolResult : std::uint8_t {
@@ -18,7 +18,8 @@ enum class ToolResult : std::uint8_t {
     spawning, spawned, model_timeout, spawn_failed, lost_track, spawn_unavailable,
     needs_keyboard, pinned, unpinned, favorites_full,
     downloading, update_installed, update_cancelled, update_failed, update_damaged, update_blocked,
-    no_players, dumped, dump_empty, giving, given, give_failed, healed
+    no_players, dumped, dump_empty, giving, given, give_failed, healed,
+    weather_set, frozen, unfrozen
 };
 
 // Short names for logging so the verbose log stays readable.
@@ -39,6 +40,9 @@ inline constexpr std::string_view tool_name(Tool tool) noexcept
     case Tool::give_item: return "give_item";
     case Tool::give_all_items: return "give_all_items";
     case Tool::heal: return "heal";
+    case Tool::place_category: return "place_category";
+    case Tool::weather: return "weather";
+    case Tool::freeze_time: return "freeze_time";
     default: return "none";
     }
 }
@@ -89,7 +93,28 @@ inline constexpr std::string_view result_name(ToolResult result) noexcept
     case ToolResult::given: return "given";
     case ToolResult::give_failed: return "give_failed";
     case ToolResult::healed: return "healed";
+    case ToolResult::weather_set: return "weather_set";
+    case ToolResult::frozen: return "frozen";
+    case ToolResult::unfrozen: return "unfrozen";
     default: return "unknown";
+    }
+}
+
+// Weather types the menu can select, in cycle order. Matches the binary-verified
+// weather hashes used by the gameplay layer.
+inline constexpr int weather_count = 7;
+
+inline constexpr std::string_view weather_name(int index) noexcept
+{
+    switch (index) {
+    case 0: return "Sun";
+    case 1: return "Hail";
+    case 2: return "Rain";
+    case 3: return "Snow";
+    case 4: return "Fog";
+    case 5: return "Thunder";
+    case 6: return "Wind";
+    default: return "Weather";
     }
 }
 

@@ -255,6 +255,8 @@ void test_tools()
     press(VK_DOWN);
     press(VK_DOWN);
     press(VK_RETURN);
+    if (screen.find("12:00") == std::string::npos)
+        std::fprintf(stderr, "LANDING SCREEN:\n%s\n", screen.c_str());
     CHECK(screen.find("12:00") != std::string::npos);
     for (int i = 0; i < 12; ++i)
         press(VK_RIGHT);
