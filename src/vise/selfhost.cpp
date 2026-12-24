@@ -449,11 +449,13 @@ void FillApi()
     api.read_log = &ReadLog;
 }
 
-// One-shot telemetry flags: prove whether the detour fires, whether a cycle
-// ever runs, and whether keyboard polling sees anything.
-std::atomic<bool> g_detour_first{true};
-std::atomic<bool> g_cycle_first{true};
-std::atomic<bool> g_key_first{true};
+// One-shot telemetry flags: prove whether each hooked native fires, whether a
+// cycle ever runs, and whether keyboard polling sees anything. Start false so
+// the FIRST hit logs: exchange returns the old value (false -> log once).
+std::atomic<bool> g_ped_first{false};
+std::atomic<bool> g_timer_first{false};
+std::atomic<bool> g_cycle_first{false};
+std::atomic<bool> g_key_first{false};
 
 // ---- Keyboard edge polling ----
 // The virtual-key codes we forward to the key callback. Covers navigation,
@@ -660,7 +662,8 @@ void ProbeImageWithRetry()
 // which script code calls every frame: the first thread that hits it with a
 // real script current owns the menu cycle, everyone else passes through.
 using TrampolineFn = void (*)(void*);
-TrampolineFn g_trampoline = nullptr;
+TrampolineFn g_trampoline = nullptr;        // replays PLAYER::PLAYER_PED_ID's stolen bytes
+TrampolineFn g_trampoline_timer = nullptr;  // replays MISC::GET_GAME_TIMER's stolen bytes
 std::atomic<uint64_t> g_cycle_thread{0};
 std::atomic<bool> g_cycle_busy{false};
 std::atomic<int64_t> g_cycle_last_ms{0};
@@ -720,22 +723,37 @@ void RunCycle()
     PollKeyboard();
 }
 
-// Detour installed at PLAYER::PLAYER_PED_ID's entry. rcx carries the native
-// call context; the cycle runs on this thread only when it owns the drive and
-// a script current exists, then the original handler runs via the trampoline.
-void PlayerPedDetour(void* ctx)
+// One menu cycle on this thread, at most once per frame window, never nested.
+// Used by the hook detours and by the worker's degraded fallback alike.
+void TryCyclePaced()
 {
-    if (!g_detour_first.exchange(true, std::memory_order_relaxed)) {
-        char msg[112];
+    bool idle = false;
+    if (!g_cycle_busy.compare_exchange_strong(idle, true, std::memory_order_relaxed))
+        return;
+    const int64_t now = NowMs();
+    if (now - g_cycle_last_ms.load(std::memory_order_relaxed) >= 6)
+        RunCycle();
+    g_cycle_busy.store(false, std::memory_order_relaxed);
+}
+
+// Shared entry of the installed native hooks: rcx carries the native call
+// context. Runs the menu cycle on this thread only when it owns the drive and
+// a script current exists, then the original handler runs via the trampoline.
+void CycleFromHook(void* ctx, const char* label, std::atomic<bool>& first,
+                   TrampolineFn tramp)
+{
+    if (!first.exchange(true, std::memory_order_relaxed)) {
+        char msg[128];
         const int n = std::snprintf(msg, sizeof(msg),
-                                    "PLAYER::PLAYER_PED_ID detour alive: thread %llu, script current %d",
+                                    "%s detour alive: thread %llu, script current %d",
+                                    label,
                                     static_cast<unsigned long long>(GetCurrentThreadId()),
                                     HasScriptCurrent() ? 1 : 0);
         if (n > 0)
             LogLine("[2Fast:INFO ] ", { msg, static_cast<size_t>(n) });
     }
     if (!g_cycle_on.load(std::memory_order_relaxed)) {
-        g_trampoline(ctx);
+        tramp(ctx);
         return;
     }
     const uint64_t self_thread = GetCurrentThreadId();
@@ -745,20 +763,20 @@ void PlayerPedDetour(void* ctx)
             // The owning thread stopped cycling (it died or parked): hand the
             // cycle over after half a second of silence, else pass through.
             if (NowMs() - g_cycle_last_ms.load(std::memory_order_relaxed) <= 500) {
-                g_trampoline(ctx);
+                tramp(ctx);
                 return;
             }
             uint64_t stale = owner;
             g_cycle_thread.compare_exchange_strong(stale, 0, std::memory_order_relaxed);
         }
         if (!HasScriptCurrent()) {
-            g_trampoline(ctx);
+            tramp(ctx);
             return;
         }
         uint64_t expected = 0;
         if (!g_cycle_thread.compare_exchange_strong(expected, self_thread,
                                                     std::memory_order_relaxed)) {
-            g_trampoline(ctx);
+            tramp(ctx);
             return;
         }
     }
@@ -769,34 +787,38 @@ void PlayerPedDetour(void* ctx)
         if (n > 0)
             LogLine("[2Fast:INFO ] ", { msg, static_cast<size_t>(n) });
     }
-    // Owner thread: at most one cycle per frame window, never nested.
-    bool idle = false;
-    if (g_cycle_busy.compare_exchange_strong(idle, true, std::memory_order_relaxed)) {
-        const int64_t now = NowMs();
-        if (now - g_cycle_last_ms.load(std::memory_order_relaxed) >= 6)
-            RunCycle();
-        g_cycle_busy.store(false, std::memory_order_relaxed);
-    }
-    g_trampoline(ctx);
+    TryCyclePaced();
+    tramp(ctx);
 }
 
-bool SetupPlayerPedHook()
+void PlayerPedDetour(void* ctx)
 {
-    constexpr uint64_t kPlayerPedId = 0x6471F11FF69D8A77ULL; // PLAYER::PLAYER_PED_ID
-    const uint64_t rva = FindNativeRva(kPlayerPedId);
+    CycleFromHook(ctx, "PLAYER::PLAYER_PED_ID", g_ped_first, g_trampoline);
+}
+
+void GameTimerDetour(void* ctx)
+{
+    CycleFromHook(ctx, "MISC::GET_GAME_TIMER", g_timer_first, g_trampoline_timer);
+}
+
+// Installs one entry hook on a native handler: the first `steal` bytes move
+// into a trampoline, the entry gets a jump to a relay (mov rax,<detour>;
+// jmp rax — rel32 reach), and the detour replays the trampoline afterwards.
+// `expected` must match the live bytes so the stolen span ends on an
+// instruction boundary; the rebuilt trampoline address goes to *out_trampoline.
+bool InstallNativeHook(uint64_t hash, const uint8_t* expected, size_t steal,
+                       const void* detour, TrampolineFn* out_trampoline,
+                       const char* label)
+{
+    const uint64_t rva = FindNativeRva(hash);
     if (rva == 0 || g_host.image_base == 0 || g_host.image_size == 0) return false;
     auto* handler = reinterpret_cast<uint8_t*>(g_host.image_base + rva);
 
-    // The detour steals the first 11 bytes; require the known prologue so the
-    // stolen span ends on an instruction boundary (push rsi/rdi/rbx;
-    // sub rsp,0x30; cmp dword [rcx+0x10],0).
-    static const uint8_t kExpected[11] = {0x56, 0x57, 0x53, 0x48, 0x83, 0xEC,
-                                          0x30, 0x83, 0x79, 0x10, 0x00};
-    if (std::memcmp(handler, kExpected, sizeof(kExpected)) != 0) return false;
+    if (std::memcmp(handler, expected, steal) != 0) return false;
 
-    // One near-image block holds the relay (entry -> detour; rel32 reach) and
-    // the trampoline (stolen bytes -> back into the handler through an adjacent
-    // absolute pointer, so module distance never matters).
+    // One near-image block holds the relay and the trampoline (stolen bytes ->
+    // back into the handler through an adjacent absolute pointer, so module
+    // distance never matters).
     uint8_t* block = nullptr;
     const uint64_t base = g_host.image_base;
     const uint64_t size = g_host.image_size;
@@ -819,26 +841,23 @@ bool SetupPlayerPedHook()
     uint8_t* relay = block; // mov rax, <detour>; jmp rax
     relay[0] = 0x48;
     relay[1] = 0xB8;
-    const uint64_t detour = reinterpret_cast<uint64_t>(&PlayerPedDetour);
-    std::memcpy(relay + 2, &detour, 8);
+    const uint64_t detour_addr = reinterpret_cast<uint64_t>(detour);
+    std::memcpy(relay + 2, &detour_addr, 8);
     relay[10] = 0xFF;
     relay[11] = 0xE0;
 
     uint8_t* tramp = block + 32; // stolen bytes; jmp [rip+0]
-    std::memcpy(tramp, handler, 11);
-    tramp[11] = 0xFF;
-    tramp[12] = 0x25;
+    std::memcpy(tramp, handler, steal);
+    tramp[steal] = 0xFF;
+    tramp[steal + 1] = 0x25;
     const int32_t disp = 0; // the pointer sits directly after the jmp
-    std::memcpy(tramp + 13, &disp, 4);
-    const uint64_t back = g_host.image_base + rva + 11;
-    std::memcpy(tramp + 17, &back, 8);
-
-    g_trampoline = reinterpret_cast<TrampolineFn>(tramp);
+    std::memcpy(tramp + steal + 2, &disp, 4);
+    const uint64_t back = g_host.image_base + rva + steal;
+    std::memcpy(tramp + steal + 6, &back, 8);
 
     DWORD old_prot = 0;
     if (!VirtualProtect(handler, 5, PAGE_EXECUTE_READWRITE, &old_prot)) {
         VirtualFree(block, 0, MEM_RELEASE);
-        g_trampoline = nullptr;
         return false;
     }
     handler[0] = 0xE9;
@@ -849,14 +868,44 @@ bool SetupPlayerPedHook()
     FlushInstructionCache(GetCurrentProcess(), handler, 5);
     FlushInstructionCache(GetCurrentProcess(), block, 128);
 
+    *out_trampoline = reinterpret_cast<TrampolineFn>(tramp);
+
     char msg[192];
     const int n = std::snprintf(msg, sizeof(msg),
-                                "PLAYER::PLAYER_PED_ID hooked at image+0x%llX: menu cycle now "
-                                "runs on the game thread",
-                                static_cast<unsigned long long>(rva));
+                                "%s hooked at image+0x%llX: menu cycle can run on the game thread",
+                                label, static_cast<unsigned long long>(rva));
     if (n > 0)
         LogLine("[2Fast:INFO ] ", { msg, static_cast<size_t>(n) });
     return true;
+}
+
+bool SetupTickHooks()
+{
+    bool any = false;
+
+    // PLAYER::PLAYER_PED_ID: scripts call it every frame, so it is the
+    // preferred tick source. The detour steals the first 11 bytes of the known
+    // prologue (push rsi/rdi/rbx; sub rsp,0x30; cmp dword [rcx+0x10],0).
+    constexpr uint64_t kPlayerPedId = 0x6471F11FF69D8A77ULL;
+    static const uint8_t kPedPrologue[11] = {0x56, 0x57, 0x53, 0x48, 0x83, 0xEC,
+                                              0x30, 0x83, 0x79, 0x10, 0x00};
+    if (InstallNativeHook(kPlayerPedId, kPedPrologue, 11, &PlayerPedDetour,
+                          &g_trampoline, "PLAYER::PLAYER_PED_ID"))
+        any = true;
+
+    // Vicehook B53: a runner can run the game without any script calling
+    // PLAYER_PED_ID (the tick hook then never fires). GET_GAME_TIMER is called
+    // nearly every frame by nearly all scripts, so hook it as a second tick
+    // source. Its prologue (push rsi; sub rsp,0x20; cmp dword [rcx+0x10],0)
+    // gives a clean 9-byte steal.
+    constexpr uint64_t kGameTimer = 0x582C0998B0981713ULL;
+    static const uint8_t kTimerPrologue[9] = {0x56, 0x48, 0x83, 0xEC, 0x20,
+                                              0x83, 0x79, 0x10, 0x00};
+    if (InstallNativeHook(kGameTimer, kTimerPrologue, 9, &GameTimerDetour,
+                          &g_trampoline_timer, "MISC::GET_GAME_TIMER"))
+        any = true;
+
+    return any;
 }
 
 void ComputeLogPath()
@@ -895,17 +944,36 @@ void WorkerMain()
         return;
     }
 
-    if (SetupPlayerPedHook()) {
-        // The hook drives cycles on the game's thread; the worker only waits.
-        while (!g_host.quit.load(std::memory_order_relaxed))
+    if (SetupTickHooks()) {
+        // The hooks drive cycles on the game's thread; the worker waits, but
+        // watches the silence: if no cycle ever runs (a runner whose scripts
+        // call neither hooked native), drive from here after 20 seconds.
+        const int64_t installed = NowMs();
+        bool degraded = false;
+        while (!g_host.quit.load(std::memory_order_relaxed)) {
             std::this_thread::sleep_for(std::chrono::milliseconds(50));
+            if (!degraded && g_cycle_last_ms.load(std::memory_order_relaxed) == 0 &&
+                NowMs() - installed >= 20000) {
+                degraded = true;
+                const char* warn = "no cycle in 20s: worker-driven cycle fallback; "
+                                   "script-state natives may fault (caught, not fatal)";
+                LogLine("[2Fast:WARN ] ", { warn, std::strlen(warn) });
+            }
+            if (degraded) {
+                const auto frame_start = steady_clock::now();
+                TryCyclePaced();
+                const auto spent = steady_clock::now() - frame_start;
+                if (spent < milliseconds(8))
+                    std::this_thread::sleep_for(milliseconds(8) - spent);
+            }
+        }
     } else {
         const char* warn = "hook unavailable: worker-driven cycle; script-state "
                            "natives may fault (caught, not fatal)";
         LogLine("[2Fast:WARN ] ", { warn, std::strlen(warn) });
         while (!g_host.quit.load(std::memory_order_relaxed)) {
             const auto frame_start = steady_clock::now();
-            RunCycle();
+            TryCyclePaced();
             const auto spent = steady_clock::now() - frame_start;
             if (spent < milliseconds(8))
                 std::this_thread::sleep_for(milliseconds(8) - spent);
