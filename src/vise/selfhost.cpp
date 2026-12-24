@@ -21,6 +21,7 @@
 
 #include <windows.h>
 #include <tlhelp32.h>
+#include <intrin.h>
 
 #include <atomic>
 #include <chrono>
@@ -257,6 +258,25 @@ void NoteBadNative(uint64_t hash, uint64_t rva)
         LogLine("[2Fast:WARN ] ", { msg, static_cast<size_t>(n) });
 }
 
+std::vector<uint64_t> g_logged_faults;
+
+void NoteFaultedNative(uint64_t hash)
+{
+    std::lock_guard<std::mutex> lock(g_native_mutex);
+    for (const uint64_t h : g_logged_faults)
+        if (h == hash)
+            return;
+    if (g_logged_faults.size() >= kMaxBadNativeLogs)
+        return;
+    g_logged_faults.push_back(hash);
+    char msg[160];
+    const int n = std::snprintf(msg, sizeof(msg),
+                                "native 0x%016llX faulted inside its handler: caught, logged once",
+                                static_cast<unsigned long long>(hash));
+    if (n > 0)
+        LogLine("[2Fast:WARN ] ", { msg, static_cast<size_t>(n) });
+}
+
 vise_status_t VISE_CALL InvokeNative(void* ctx, uint64_t native_hash, vise_native_ctx_v1* call)
 {
     auto& self = *static_cast<SelfHost*>(ctx);
@@ -284,7 +304,15 @@ vise_status_t VISE_CALL InvokeNative(void* ctx, uint64_t native_hash, vise_nativ
     gc.count = static_cast<int32_t>(copy_count);
     gc.retc = 4;
     auto handler = reinterpret_cast<NativeHandler>(self.image_base + rva);
-    handler(&gc);
+    // A native that faults (stale entry, or thread state it expects that is
+    // missing) is caught here instead of taking the process down.
+    __try {
+        handler(&gc);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        NoteFaultedNative(native_hash);
+        call->return_count = 0;
+        return VISE_ERR_INTERNAL;
+    }
     if (call->returns) {
         for (uint32_t i = 0; i < 4u; ++i)
             call->returns[i] = ret_buffer[i];
@@ -608,6 +636,176 @@ void ProbeImageWithRetry()
     LogLine("[2Fast:ERROR] ", { msg, std::strlen(msg) });
 }
 
+// ---- Game-thread cycle drive ----
+// Natives that touch script state reach the caller's script through a TLS hop
+// (gs:[0x58] -> structure -> +0x1478). A bare worker thread has no current
+// script, so such natives dereference null and fault (the NETWORK_SET_SCRIPT_
+// IS_SAFE_FOR_NETWORK_GAME access violation). ViceHook drives its tick from
+// the game's own thread; we do the same by hooking PLAYER::PLAYER_PED_ID,
+// which script code calls every frame: the first thread that hits it with a
+// real script current owns the menu cycle, everyone else passes through.
+using TrampolineFn = void (*)(void*);
+TrampolineFn g_trampoline = nullptr;
+std::atomic<uint64_t> g_cycle_thread{0};
+std::atomic<bool> g_cycle_busy{false};
+std::atomic<int64_t> g_cycle_last_ms{0};
+std::atomic<bool> g_cycle_on{true};
+
+int64_t NowMs()
+{
+    return std::chrono::duration_cast<std::chrono::milliseconds>(
+               std::chrono::steady_clock::now().time_since_epoch())
+        .count();
+}
+
+// Mirrors the game's own hop: gs:[0x58] -> structure -> +0x1478 (current script).
+bool HasScriptCurrent() noexcept
+{
+    __try {
+        const uint64_t tls = __readgsqword(0x58);
+        if (tls == 0) return false;
+        const uint64_t info = *reinterpret_cast<const uint64_t*>(tls);
+        if (info == 0) return false;
+        return *reinterpret_cast<const uint64_t*>(info + 0x1478) != 0;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+// One menu cycle: game tick, overlay draw, keyboard poll. Runs on the cycle
+// thread (the game's thread via the hook) or the worker when the hook is down.
+void RunCycle()
+{
+    if (!g_cycle_on.load(std::memory_order_relaxed)) return;
+    const int64_t now = NowMs();
+    const int64_t prev = g_cycle_last_ms.exchange(now, std::memory_order_relaxed);
+    const double dt = prev != 0 ? static_cast<double>(now - prev) / 1000.0 : 0.0;
+
+    if (g_host.tick_fn)
+        g_host.tick_fn(g_host.tick_user, dt);
+
+    if (g_host.hud_fn && g_host.renderer.ensure_window()) {
+        const vise_draw_api_v1& draw = g_host.renderer.begin_frame();
+        g_host.hud_fn(g_host.hud_user, &draw);
+        g_host.renderer.present();
+    }
+
+    PollKeyboard();
+}
+
+// Detour installed at PLAYER::PLAYER_PED_ID's entry. rcx carries the native
+// call context; the cycle runs on this thread only when it owns the drive and
+// a script current exists, then the original handler runs via the trampoline.
+void PlayerPedDetour(void* ctx)
+{
+    if (!g_cycle_on.load(std::memory_order_relaxed)) {
+        g_trampoline(ctx);
+        return;
+    }
+    const uint64_t self_thread = GetCurrentThreadId();
+    const uint64_t owner = g_cycle_thread.load(std::memory_order_relaxed);
+    if (owner != self_thread) {
+        if (owner != 0 || !HasScriptCurrent()) {
+            g_trampoline(ctx);
+            return;
+        }
+        uint64_t expected = 0;
+        if (!g_cycle_thread.compare_exchange_strong(expected, self_thread,
+                                                    std::memory_order_relaxed)) {
+            g_trampoline(ctx);
+            return;
+        }
+    }
+    // Owner thread: at most one cycle per frame window, never nested.
+    bool idle = false;
+    if (g_cycle_busy.compare_exchange_strong(idle, true, std::memory_order_relaxed)) {
+        const int64_t now = NowMs();
+        if (now - g_cycle_last_ms.load(std::memory_order_relaxed) >= 6)
+            RunCycle();
+        g_cycle_busy.store(false, std::memory_order_relaxed);
+    }
+    g_trampoline(ctx);
+}
+
+bool SetupPlayerPedHook()
+{
+    constexpr uint64_t kPlayerPedId = 0x6471F11FF69D8A77ULL; // PLAYER::PLAYER_PED_ID
+    const uint64_t rva = FindNativeRva(kPlayerPedId);
+    if (rva == 0 || g_host.image_base == 0 || g_host.image_size == 0) return false;
+    auto* handler = reinterpret_cast<uint8_t*>(g_host.image_base + rva);
+
+    // The detour steals the first 11 bytes; require the known prologue so the
+    // stolen span ends on an instruction boundary (push rsi/rdi/rbx;
+    // sub rsp,0x30; cmp dword [rcx+0x10],0).
+    static const uint8_t kExpected[11] = {0x56, 0x57, 0x53, 0x48, 0x83, 0xEC,
+                                          0x30, 0x83, 0x79, 0x10, 0x00};
+    if (std::memcmp(handler, kExpected, sizeof(kExpected)) != 0) return false;
+
+    // One near-image block holds the relay (entry -> detour; rel32 reach) and
+    // the trampoline (stolen bytes -> back into the handler through an adjacent
+    // absolute pointer, so module distance never matters).
+    uint8_t* block = nullptr;
+    const uint64_t base = g_host.image_base;
+    const uint64_t size = g_host.image_size;
+    const int64_t offsets[] = {
+        static_cast<int64_t>(size) + 0x200000,  static_cast<int64_t>(size) + 0x2000000,
+        static_cast<int64_t>(size) + 0x8000000, static_cast<int64_t>(size) + 0x10000000,
+        -0x4000000,                             -0x10000000,
+        -0x20000000,
+    };
+    for (const int64_t off : offsets) {
+        void* attempt = VirtualAlloc(reinterpret_cast<void*>(base + off), 128,
+                                     MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+        if (attempt != nullptr) {
+            block = static_cast<uint8_t*>(attempt);
+            break;
+        }
+    }
+    if (block == nullptr) return false;
+
+    uint8_t* relay = block; // mov rax, <detour>; jmp rax
+    relay[0] = 0x48;
+    relay[1] = 0xB8;
+    const uint64_t detour = reinterpret_cast<uint64_t>(&PlayerPedDetour);
+    std::memcpy(relay + 2, &detour, 8);
+    relay[10] = 0xFF;
+    relay[11] = 0xE0;
+
+    uint8_t* tramp = block + 32; // stolen bytes; jmp [rip+0]
+    std::memcpy(tramp, handler, 11);
+    tramp[11] = 0xFF;
+    tramp[12] = 0x25;
+    const int32_t disp = 0; // the pointer sits directly after the jmp
+    std::memcpy(tramp + 13, &disp, 4);
+    const uint64_t back = g_host.image_base + rva + 11;
+    std::memcpy(tramp + 17, &back, 8);
+
+    g_trampoline = reinterpret_cast<TrampolineFn>(tramp);
+
+    DWORD old_prot = 0;
+    if (!VirtualProtect(handler, 5, PAGE_EXECUTE_READWRITE, &old_prot)) {
+        VirtualFree(block, 0, MEM_RELEASE);
+        g_trampoline = nullptr;
+        return false;
+    }
+    handler[0] = 0xE9;
+    const int32_t fwd = static_cast<int32_t>(reinterpret_cast<uint64_t>(relay) -
+                                             (reinterpret_cast<uint64_t>(handler) + 5));
+    std::memcpy(handler + 1, &fwd, 4);
+    VirtualProtect(handler, 5, old_prot, &old_prot);
+    FlushInstructionCache(GetCurrentProcess(), handler, 5);
+    FlushInstructionCache(GetCurrentProcess(), block, 128);
+
+    char msg[192];
+    const int n = std::snprintf(msg, sizeof(msg),
+                                "PLAYER::PLAYER_PED_ID hooked at image+0x%llX: menu cycle now "
+                                "runs on the game thread",
+                                static_cast<unsigned long long>(rva));
+    if (n > 0)
+        LogLine("[2Fast:INFO ] ", { msg, static_cast<size_t>(n) });
+    return true;
+}
+
 void ComputeLogPath()
 {
     HMODULE self_mod = nullptr;
@@ -644,32 +842,24 @@ void WorkerMain()
         return;
     }
 
-    auto last_tick = steady_clock::now();
-    while (!g_host.quit.load(std::memory_order_relaxed)) {
-        const auto frame_start = steady_clock::now();
-
-        // Game logic tick (invokes natives).
-        if (g_host.tick_fn) {
-            const double dt = duration<double>(frame_start - last_tick).count();
-            g_host.tick_fn(g_host.tick_user, dt);
-            last_tick = frame_start;
+    if (SetupPlayerPedHook()) {
+        // The hook drives cycles on the game's thread; the worker only waits.
+        while (!g_host.quit.load(std::memory_order_relaxed))
+            std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    } else {
+        const char* warn = "hook unavailable: worker-driven cycle; script-state "
+                           "natives may fault (caught, not fatal)";
+        LogLine("[2Fast:WARN ] ", { warn, std::strlen(warn) });
+        while (!g_host.quit.load(std::memory_order_relaxed)) {
+            const auto frame_start = steady_clock::now();
+            RunCycle();
+            const auto spent = steady_clock::now() - frame_start;
+            if (spent < milliseconds(8))
+                std::this_thread::sleep_for(milliseconds(8) - spent);
         }
-
-        // Overlay draw (must NOT invoke natives; the renderer owns the window).
-        if (g_host.hud_fn && g_host.renderer.ensure_window()) {
-            const vise_draw_api_v1& draw = g_host.renderer.begin_frame();
-            g_host.hud_fn(g_host.hud_user, &draw);
-            g_host.renderer.present();
-        }
-
-        PollKeyboard();
-
-        // Pace at ~8 ms (125 Hz); CptnTrainer's budget.
-        const auto spent = steady_clock::now() - frame_start;
-        if (spent < milliseconds(8))
-            std::this_thread::sleep_for(milliseconds(8) - spent);
     }
 
+    g_cycle_on.store(false, std::memory_order_relaxed);
     fast::vise::plugin_deinit(&g_host.api);
     g_host.renderer.destroy();
     LogLine("[2Fast:INFO ] ", { "self-host stopped", 17 });
