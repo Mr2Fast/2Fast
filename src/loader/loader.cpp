@@ -1,8 +1,8 @@
 // 2FastLoader.exe — standalone mid-game injector for 2Fast.dll.
 //
 // Classic LoadLibrary injection, no VISE runtime involved:
-//   1. Find the running game process (vodka.exe or game_scarlett_master.exe,
-//      or a pid/exe name you pass).
+//   1. Find the running game process (vodka.exe, tequila.exe or
+//      game_scarlett_master.exe, or a pid/exe name you pass).
 //   2. VirtualAllocEx a path in the game, WriteProcessMemory the DLL path.
 //   3. Resolve LoadLibraryW inside the GAME (kernel32 base + rva) so it is valid
 //      in the remote address space regardless of per-process ASLR.
@@ -43,8 +43,8 @@
 
 namespace {
 
-// Known GTA VI process names; the build has run under both names over time.
-const wchar_t* kDefaultTargets[] = {L"vodka.exe", L"game_scarlett_master.exe"};
+// Known GTA VI process names; the build has run under these names over time.
+const wchar_t* kDefaultTargets[] = {L"vodka.exe", L"tequila.exe", L"game_scarlett_master.exe"};
 const wchar_t* kInjectedDll = L"2Fast.dll";
 
 std::wstring GetExeDir()
@@ -454,8 +454,12 @@ int wmain(int argc, wchar_t** argv)
     }
 
     if (pid == 0) {
-        std::printf("[2FastLoader] no game process found (looked for %ls or %ls)\n",
-                    kDefaultTargets[0], kDefaultTargets[1]);
+        std::printf("[2FastLoader] no game process found (looked for ");
+        const size_t target_count = sizeof(kDefaultTargets) / sizeof(kDefaultTargets[0]);
+        for (size_t i = 0; i < target_count; ++i)
+            std::printf("%ls%ls", i == 0 ? L"" : (i + 1 == target_count ? L" or " : L", "),
+                        kDefaultTargets[i]);
+        std::printf(")\n");
         PauseIfInteractive(argc);
         return 1;
     }
