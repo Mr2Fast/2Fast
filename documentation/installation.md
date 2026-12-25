@@ -39,6 +39,8 @@ Build from source, then keep `2Fast.dll` and `2FastLoader.exe` in the same folde
 
 The loader reports `injected` only after the plugin writes a fresh boot line to `2fast_selfhost.log` next to the DLL, so a successful run also means the menu is up. In watch mode it keeps streaming that log until you close it.
 
+Release builds ship `2FastLoader.exe` with the plugin embedded: download it and run it with the game already running. No build, no VISE and no separate DLL are needed.
+
 ### Check the download
 
 Each release lists SHA-256 hashes in its notes and in `SHA256SUMS.txt`. In PowerShell:

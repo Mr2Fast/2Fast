@@ -18,11 +18,17 @@ if (-not (Test-Path -LiteralPath $plugin)) {
     throw "No build found at $plugin. Build the $Configuration configuration first."
 }
 
+$loader = Join-Path (Resolve-ProjectPath $BuildDir) "$Configuration\2FastLoader.exe"
+if (-not (Test-Path -LiteralPath $loader)) {
+    throw "No standalone loader found at $loader. Build the $Configuration configuration first."
+}
+
 $output = Resolve-ProjectPath $OutputDir
 $name = "2Fast-$version-windows-x64"
 $staging = Join-Path $output $name
 $archive = Join-Path $output "$name.zip"
 $loosePlugin = Join-Path $output '2Fast.asi'
+$looseLoader = Join-Path $output '2FastLoader.exe'
 $checksums = Join-Path $output 'SHA256SUMS.txt'
 $manifest = Join-Path $output 'update.json'
 
@@ -37,7 +43,7 @@ function Get-CMakeValue([string]$name) {
 $viseAbi = "$(Get-CMakeValue 'FAST_VISE_ABI_MAJOR').$(Get-CMakeValue 'FAST_VISE_ABI_MINOR')"
 $gameBuild = Get-CMakeValue 'FAST_GAME_BUILD'
 
-foreach ($path in @($staging, $archive, $loosePlugin, $checksums, $manifest)) {
+foreach ($path in @($staging, $archive, $loosePlugin, $looseLoader, $checksums, $manifest)) {
     if (Test-Path -LiteralPath $path) {
         Remove-Item -LiteralPath $path -Recurse -Force
     }
@@ -51,15 +57,17 @@ $bundle = [ordered]@{
     'THIRD_PARTY_NOTICES.md'        = 'THIRD_PARTY_NOTICES.md'
 }
 Copy-Item -LiteralPath $plugin -Destination $staging
+Copy-Item -LiteralPath $loader -Destination $staging
 foreach ($file in $bundle.GetEnumerator()) {
     Copy-Item -LiteralPath (Join-Path $root $file.Key) -Destination (Join-Path $staging $file.Value)
 }
 
 Compress-Archive -Path (Join-Path $staging '*') -DestinationPath $archive
 Copy-Item -LiteralPath $plugin -Destination $loosePlugin
+Copy-Item -LiteralPath $loader -Destination $looseLoader
 Remove-Item -LiteralPath $staging -Recurse -Force
 
-$sums = foreach ($file in @($archive, $loosePlugin)) {
+$sums = foreach ($file in @($archive, $loosePlugin, $looseLoader)) {
     $hash = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()
     "$hash  $(Split-Path -Leaf $file)"
 }

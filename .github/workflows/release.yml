@@ -62,6 +62,7 @@ jobs:
           gh release create $env:TAG `
             "dist/2Fast-$env:VERSION-windows-x64.zip" `
             dist/2Fast.asi `
+            dist/2FastLoader.exe `
             dist/SHA256SUMS.txt `
             dist/update.json `
             --title "2Fast $env:VERSION" `
