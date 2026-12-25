@@ -6,7 +6,7 @@ Most problems show up in `vise.log`. Every 2Fast message starts with `2Fast:`.
 
 | Message | Meaning | What to do |
 | --- | --- | --- |
-| `ready, v…, ABI 1.10, GTA VI 1.0.2.1, closed (Insert)` | 2Fast loaded and is waiting for Insert. | Nothing. |
+| `ready, v…, ABI 1.10, GTA VI 1.0.2.1, auto-opening (Insert toggles)` | 2Fast loaded and the menu opens on its own. Insert toggles it. | Nothing. |
 | `expected GTA VI build 1.0.2.1` | The game build is not supported. | Use GTA VI 1.0.2.1. |
 | `incompatible host, requires VISE ABI 1.10` | The VISE version does not match. | Use VISE 0.9.5. |
 | `live mode requires overlay_draw, keyboard, menu state and natives` | VISE started without a feature 2Fast needs. | Enable the VISE overlay and use a full VISE 0.9.5 install. |

@@ -23,20 +23,22 @@
 
 This project is in early development and contributions are highly appreciated
 
-2Fast opens a small panel in the top-left corner while the world keeps running. You can still walk, look around and drive with it open, and it works the same on keyboard and controller.
+2Fast opens a small panel in the top-left corner on its own as soon as the mod loads, while the world keeps running. You can still walk, look around and drive with it open, and it works the same on keyboard and controller. Insert toggles the panel shut and open again.
 
 ## Features
 
-- **Player**: clear wanted level and lingering heat, God mode, Never wanted, Infinite stamina
-- **Vehicle**: spawn any of 329 cars by class, search, favorites or recent, with warp in, delete previous, unlocked & ready and tracker removal; repair, wash, Vehicle god mode, Auto flip
-- **Teleport**: to your waypoint, to 18 landmarks, and undo
-- **World**: set the time of day
+- **Player**: god mode, never wanted, infinite stamina, no ragdoll, fast run, infinite ammo, explosive ammo, and a one-tap heal
+- **Vehicle**: spawn any of 329 cars by search, favorites, recent or class, with warp-in, delete-previous, unlock & ready and tracker-removal options; plus repair, wash, Vehicle god mode and Auto flip
+- **Loadout**: hand yourself any weapon or item, one at a time or all at once
+- **Teleport**: to your waypoint, to any of 450 landmarks, to a place category, to an online player, and undo
+- **World**: set the time of day, switch between seven weather types, and freeze time
 - **Aim**: lock-on aimbot with bone choice, aim cone, lock priority, line of sight, prediction and auto-fire
 - **Esp**: online player markers with index tags, distance, health rails and three visual styles
 - **Online**: FasterMP session roster with teleport to players, live session status on Home, and ESP and aimbot that include online players
+- **Server**: dump the server's resources into a `2Fast-server-dump` folder
 - **Settings**: UI scale, panel opacity, remembered toggles and an Online players scan switch, saved to `2Fast.ini` with your spawn options, favorites and recent cars
+- **Controls**: every menu key is rebindable, and button prompts follow the device you are using
 - Full controller support, with native DualSense and DualSense Edge input over USB or Bluetooth
-- Button prompts that follow the device you are using
 - Optional photo header from your own screenshot
 - Built-in updater that asks before installing a new release — off until you turn it on in Settings
 
@@ -48,17 +50,35 @@ Everything that acts on the game starts off. Toggles, the photo header, the upda
 | --- | --- |
 | Game | GTA VI 1.0.2.1, story mode and FasterMP-style online sessions |
 | Plugin host | VISE 0.9.5 (ABI 1.10) |
+| Standalone | `2FastLoader.exe` injects `2Fast.dll` mid-game, no VISE needed |
 | System | Windows 10 or 11, x64 |
 
 2Fast checks the game build at startup and stays inactive on anything else.
 
 ## Install
 
+2Fast ships two ways: the VISE plugin, which is what the release zip carries, and a standalone mode that injects into an already-running game without VISE.
+
+**VISE plugin**
+
 1. Download `2Fast-<version>-windows-x64.zip` from the [latest release](https://github.com/Mr2Fast/2Fast/releases/latest).
 2. Close the game and copy `2Fast.asi` into your VISE `plugins` folder.
-3. Load story mode or join an online session and press **Insert**.
+3. Load story mode or join an online session. The menu opens on its own; **Insert** toggles it.
 
 See the [installation guide](documentation/installation.md) for checksums, updating and removal.
+
+**Standalone, mid-game injection**
+
+Build from source, then run `2FastLoader.exe` once the game is already running. It injects `2Fast.dll` with no VISE host and tails the plugin log live, so you see the menu boot and every action:
+
+```powershell
+.\build\Release\2FastLoader.exe            # inject, then tail the plugin log live
+.\build\Release\2FastLoader.exe inject     # inject and exit once confirmed
+.\build\Release\2FastLoader.exe eject      # unload the injected DLL
+.\build\Release\2FastLoader.exe --help     # all modes
+```
+
+See [building from source](documentation/building.md).
 
 ## Controls
 
@@ -69,8 +89,9 @@ See the [installation guide](documentation/installation.md) for checksums, updat
 | Change a value | Left, Right | D-pad |
 | Select | Enter | Cross, A |
 | Back, or close on Home | Backspace | Circle, B |
+| Pin the selected car to favorites | F | Square, X |
 
-The menu only reserves these buttons while it is open. Everything else keeps controlling the game. See [using the menu](documentation/usage.md) for every option.
+The menu opens on its own when 2Fast loads, and Insert toggles it shut and open again. Every key above is rebindable on the Controls page. The menu only reserves these buttons while it is open, so everything else keeps controlling the game. See [using the menu](documentation/usage.md) for every option.
 
 ## Documentation
 

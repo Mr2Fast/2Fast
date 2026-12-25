@@ -14,6 +14,7 @@ All notable changes to 2Fast are listed here. The format follows [Keep a Changel
 
 - Everything that acts on the game now starts off: the photo header, the updater and the new online player scan default to off. Settings gained an Online players switch that watches the player pool once a second while you are online.
 - The plugin tick logs a proof-of-life line every 30 seconds with session state, which tells a frozen game apart from a stuck menu cycle.
+- The README and installation guide now match what ships: the full feature list, auto-open behavior, rebindable keys with the pin key, and the standalone loader install path.
 
 ## [0.5.1] - 2026-12-22
 

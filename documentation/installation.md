@@ -1,6 +1,6 @@
 # Installing 2Fast
 
-2Fast is a single plugin file, `2Fast.asi`, loaded by VISE. It works in story mode and in FasterMP-style online sessions.
+2Fast ships two ways: a single plugin file, `2Fast.asi`, loaded by VISE, and a standalone mode where `2FastLoader.exe` injects `2Fast.dll` into a running game with no VISE host. Both work in story mode and in FasterMP-style online sessions.
 
 ## Requirements
 
@@ -14,7 +14,7 @@
 
 2Fast checks the game build when it loads. On any other build it stays inactive and writes `2Fast: expected GTA VI build 1.0.2.1` to `vise.log`.
 
-Insert opens the menu, so make sure nothing else in your setup uses Insert.
+2Fast opens the menu on its own as soon as it loads, and Insert toggles it shut and open again, so make sure nothing else in your setup uses Insert.
 
 ## Install
 
@@ -22,16 +22,29 @@ Insert opens the menu, so make sure nothing else in your setup uses Insert.
 2. Close the game.
 3. Extract the zip and copy `2Fast.asi` into the `plugins` folder that VISE loads plugins from. That is the folder that already holds other `.asi` plugins such as `vise-menu.asi`.
 4. Start the game and load story mode, or join an online session.
-5. Press **Insert**. The menu opens in the top-left corner.
+5. The menu opens on its own in the top-left corner. Insert toggles it shut and open again.
 
-`vise.log` should contain a line like `2Fast: ready, v0.4.1, ABI 1.10, GTA VI 1.0.2.1, closed (Insert)`.
+`vise.log` should contain a line like `2Fast: ready, v0.5.1, ABI 1.10, GTA VI 1.0.2.1, auto-opening (Insert toggles)`.
+
+### Standalone, without VISE
+
+Build from source, then keep `2Fast.dll` and `2FastLoader.exe` in the same folder. With the game already running, run the loader to inject mid-game:
+
+```powershell
+.\2FastLoader.exe            # inject, then tail the plugin log live
+.\2FastLoader.exe inject     # inject and exit once confirmed
+.\2FastLoader.exe eject      # unload the injected DLL
+.\2FastLoader.exe --help     # all modes, including injecting by pid or name
+```
+
+The loader reports `injected` only after the plugin writes a fresh boot line to `2fast_selfhost.log` next to the DLL, so a successful run also means the menu is up. In watch mode it keeps streaming that log until you close it.
 
 ### Check the download
 
 Each release lists SHA-256 hashes in its notes and in `SHA256SUMS.txt`. In PowerShell:
 
 ```powershell
-Get-FileHash .\2Fast-0.4.1-windows-x64.zip -Algorithm SHA256
+Get-FileHash .\2Fast-<version>-windows-x64.zip -Algorithm SHA256
 ```
 
 The hash must match the one in the release.
@@ -50,7 +63,7 @@ The hash must match the one in the release.
 
 ## Update
 
-Versions after 0.4.3 update themselves. Once per session it asks GitHub for the latest release, and the next time you press Insert it offers the update. Choose Update now and restart the game when it says it is installed. See [usage](https://github.com/Mr2Fast/2Fast/blob/main/documentation/usage.md#updates).
+With Check for updates turned on in Settings, 2Fast asks GitHub for the latest release once per session, and the Update available page offers the update the next time the menu is open. Choose Update now and restart the game when it says it is installed. See [usage](https://github.com/Mr2Fast/2Fast/blob/main/documentation/usage.md#updates).
 
 To update by hand, close the game and replace `plugins/2Fast.asi` with the new file. Keep `2Fast.ini`: newer versions read settings files from older versions.
 

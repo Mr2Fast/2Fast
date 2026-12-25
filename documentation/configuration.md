@@ -15,8 +15,10 @@ toggles=god_mode,auto_flip
 spawn_options=warp_in,delete_previous,ready,remove_tracker
 favorites=banshee,akane
 recent=banshee
-photos=1
-updates=1
+photos=0
+updates=0
+online_scan=0
+keys=2D,26,28,25,27,0D,08,46
 skip_update=
 ```
 
@@ -29,11 +31,13 @@ skip_update=
 | `spawn_options` | Comma-separated spawn option names, or empty | all four |
 | `favorites` | Comma-separated model names, up to 50 | empty |
 | `recent` | Comma-separated model names, newest first, up to 10 | empty |
-| `photos` | `1` or `0`. Any other value keeps photos on. | `1` |
-| `updates` | `1` or `0`. `0` turns the update check off. Any other value keeps it on. | `1` |
+| `photos` | `1` or `0`. Unknown values keep the default. | `0` |
+| `updates` | `1` or `0`. Unknown values keep the default. | `0` |
+| `online_scan` | `1` or `0`. Unknown values keep the default. | `0` |
+| `keys` | Eight comma-separated virtual-key hex codes: open, up, down, left, right, select, back, pin. Unknown entries keep the defaults. | `2D,26,28,25,27,0D,08,46` |
 | `skip_update` | The version you chose to skip, such as `0.5.0`, or empty. | empty |
 
-Toggle names are `god_mode`, `never_wanted`, `infinite_stamina`, `vehicle_god_mode` and `auto_flip`. With `remember_toggles=0`, 2Fast ignores `toggles` and saves it empty.
+Toggle names are `god_mode`, `never_wanted`, `infinite_stamina`, `vehicle_god_mode`, `auto_flip`, `no_ragdoll`, `infinite_ammo`, `fast_run` and `explosive_ammo`. With `remember_toggles=0`, 2Fast ignores `toggles` and saves it empty.
 
 Spawn option names are `warp_in`, `delete_previous`, `ready` and `remove_tracker`. Favorites and recent use the game's model names, such as `banshee`. Unknown option or model names are skipped, so a list survives a car being renamed or removed.
 
