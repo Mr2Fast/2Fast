@@ -95,7 +95,11 @@ constexpr std::string_view kBuild(FAST_GAME_BUILD, sizeof(FAST_GAME_BUILD) - 1);
 void LogLine(const char* prefix, vise_str_view_t message)
 {
     char line[1200];
-    const int n = std::snprintf(line, sizeof(line), "%.*s %.*s\n",
+    SYSTEMTIME st{};
+    GetLocalTime(&st);
+    const int n = std::snprintf(line, sizeof(line), "%02u:%02u:%02u.%03u %.*s %.*s\n",
+                                static_cast<unsigned>(st.wHour), static_cast<unsigned>(st.wMinute),
+                                static_cast<unsigned>(st.wSecond), static_cast<unsigned>(st.wMilliseconds),
                                 static_cast<int>(message.len) + 16, prefix,
                                 static_cast<int>(message.len), message.data);
     if (n <= 0)
@@ -123,6 +127,64 @@ void VISE_CALL HostLog(void* ctx, vise_log_level_t level, vise_str_view_t messag
     case VISE_LOG_ERROR: prefix = "[2Fast:ERROR] "; break;
     }
     LogLine(prefix, message);
+}
+
+// ---- Crash visibility ----
+// The game has died without a trace: no WER event, no dump, no shutdown
+// lines. Log every unhandled fault (code, address, owning module, thread) so
+// the next crash names itself in 2fast_selfhost.log instead of vanishing.
+// Deliberately does NOT take g_log_mutex — the fault may happen on the
+// thread that already holds it.
+void LogException(const char* tag, EXCEPTION_POINTERS* info)
+{
+    const auto* record = info->ExceptionRecord;
+    HMODULE module = nullptr;
+    char module_name[MAX_PATH] = "?";
+    if (record->ExceptionAddress != nullptr &&
+        GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                          GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                          reinterpret_cast<LPCSTR>(record->ExceptionAddress), &module) &&
+        module != nullptr)
+        GetModuleFileNameA(module, module_name, static_cast<DWORD>(sizeof(module_name)));
+    char msg[384];
+    const int n = std::snprintf(msg, sizeof(msg), "%s: 0x%08X at %p (%s), thread %llu", tag,
+                                record->ExceptionCode, record->ExceptionAddress, module_name,
+                                static_cast<unsigned long long>(GetCurrentThreadId()));
+    if (n <= 0)
+        return;
+    OutputDebugStringA(msg);
+    OutputDebugStringA("\n");
+    if (g_log_path.empty())
+        return;
+    std::FILE* f = nullptr;
+    if (fopen_s(&f, g_log_path.c_str(), "ab") == 0 && f) {
+        std::fprintf(f, "[2Fast:ERROR] %s\n", msg);
+        std::fclose(f);
+    }
+}
+
+// Catch-all for faults that reach the system's unhandled-exception path before
+// Windows Error Reporting takes over. EXCEPTION_CONTINUE_SEARCH hands the
+// fault on to the normal WER handling.
+LONG WINAPI UnhandledExceptionFilter(EXCEPTION_POINTERS* info)
+{
+    LogException("unhandled exception", info);
+    return EXCEPTION_CONTINUE_SEARCH;
+}
+
+// Menu-cycle fault counter: log the first few faults, then stay quiet so a
+// broken game native cannot flood the log at frame rate.
+std::atomic<uint32_t> g_cycle_faults{0};
+
+int CycleFaultFilter(EXCEPTION_POINTERS* info)
+{
+    const uint32_t count = g_cycle_faults.fetch_add(1, std::memory_order_relaxed) + 1;
+    if (count <= 5 || count % 500 == 0) {
+        char tag[32];
+        const int n = std::snprintf(tag, sizeof(tag), "menu cycle fault #%u", count);
+        LogException(n > 0 ? tag : "menu cycle fault", info);
+    }
+    return EXCEPTION_EXECUTE_HANDLER;
 }
 
 // ---- Registration callbacks ----
@@ -668,6 +730,7 @@ std::atomic<uint64_t> g_cycle_thread{0};
 std::atomic<bool> g_cycle_busy{false};
 std::atomic<int64_t> g_cycle_last_ms{0};
 std::atomic<bool> g_cycle_on{true};
+std::atomic<uint64_t> g_cycles{0};
 
 int64_t NowMs()
 {
@@ -711,16 +774,23 @@ void RunCycle()
     const int64_t prev = g_cycle_last_ms.exchange(now, std::memory_order_relaxed);
     const double dt = prev != 0 ? static_cast<double>(now - prev) / 1000.0 : 0.0;
 
-    if (g_host.tick_fn)
-        g_host.tick_fn(g_host.tick_user, dt);
+    // A fault inside the cycle (tick, hud, keyboard) is logged and swallowed
+    // instead of silently killing the process.
+    __try {
+        if (g_host.tick_fn)
+            g_host.tick_fn(g_host.tick_user, dt);
 
-    if (g_host.hud_fn && g_host.renderer.ensure_window()) {
-        const vise_draw_api_v1& draw = g_host.renderer.begin_frame();
-        g_host.hud_fn(g_host.hud_user, &draw);
-        g_host.renderer.present();
+        if (g_host.hud_fn && g_host.renderer.ensure_window()) {
+            const vise_draw_api_v1& draw = g_host.renderer.begin_frame();
+            g_host.hud_fn(g_host.hud_user, &draw);
+            g_host.renderer.present();
+        }
+
+        PollKeyboard();
+    } __except (CycleFaultFilter(GetExceptionInformation())) {
     }
 
-    PollKeyboard();
+    g_cycles.fetch_add(1, std::memory_order_relaxed);
 }
 
 // One menu cycle on this thread, at most once per frame window, never nested.
@@ -950,6 +1020,7 @@ void WorkerMain()
         // call neither hooked native), drive from here after 20 seconds.
         const int64_t installed = NowMs();
         bool degraded = false;
+        int64_t beat = installed;
         while (!g_host.quit.load(std::memory_order_relaxed)) {
             std::this_thread::sleep_for(std::chrono::milliseconds(50));
             if (!degraded && g_cycle_last_ms.load(std::memory_order_relaxed) == 0 &&
@@ -966,17 +1037,39 @@ void WorkerMain()
                 if (spent < milliseconds(8))
                     std::this_thread::sleep_for(milliseconds(8) - spent);
             }
+            // Heartbeat: proves the worker is alive and shows whether cycles
+            // run, so a silent death can be told apart from a stuck one.
+            if (!g_host.quit.load(std::memory_order_relaxed) && NowMs() - beat >= 30000) {
+                beat = NowMs();
+                char msg[128];
+                const int n = std::snprintf(msg, sizeof(msg), "worker alive: %llu cycles, degraded=%d",
+                                            static_cast<unsigned long long>(
+                                                g_cycles.load(std::memory_order_relaxed)),
+                                            degraded ? 1 : 0);
+                if (n > 0)
+                    LogLine("[2Fast:INFO ] ", { msg, static_cast<size_t>(n) });
+            }
         }
     } else {
         const char* warn = "hook unavailable: worker-driven cycle; script-state "
                            "natives may fault (caught, not fatal)";
         LogLine("[2Fast:WARN ] ", { warn, std::strlen(warn) });
+        int64_t beat = NowMs();
         while (!g_host.quit.load(std::memory_order_relaxed)) {
             const auto frame_start = steady_clock::now();
             TryCyclePaced();
             const auto spent = steady_clock::now() - frame_start;
             if (spent < milliseconds(8))
                 std::this_thread::sleep_for(milliseconds(8) - spent);
+            if (!g_host.quit.load(std::memory_order_relaxed) && NowMs() - beat >= 30000) {
+                beat = NowMs();
+                char msg[96];
+                const int n = std::snprintf(msg, sizeof(msg), "worker alive: %llu cycles (no hooks)",
+                                            static_cast<unsigned long long>(
+                                                g_cycles.load(std::memory_order_relaxed)));
+                if (n > 0)
+                    LogLine("[2Fast:INFO ] ", { msg, static_cast<size_t>(n) });
+            }
         }
     }
 
@@ -993,6 +1086,7 @@ bool install()
 {
     if (g_host.running.load(std::memory_order_relaxed))
         return true;
+    SetUnhandledExceptionFilter(UnhandledExceptionFilter);
     FillApi();
     g_host.quit = false;
     g_host.running = true;
@@ -1016,16 +1110,23 @@ bool running()
 } // namespace fast::selfhost
 
 // ---- DLL entry point ----
-BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, void* /*reserved*/)
+BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, void* reserved)
 {
     switch (reason) {
     case DLL_PROCESS_ATTACH:
         DisableThreadLibraryCalls(instance);
+        fast::selfhost::LogLine("[2Fast:INFO ] ", { "DLL_PROCESS_ATTACH", 18 });
         fast::selfhost::install();
         break;
-    case DLL_PROCESS_DETACH:
+    case DLL_PROCESS_DETACH: {
+        // reserved != 0 on a TerminateProcess-style exit, 0 on a clean exit:
+        // tells a crash-kill apart from the user closing the game.
+        char msg[96];
+        const int n = std::snprintf(msg, sizeof(msg), "DLL_PROCESS_DETACH (reserved=%p)", reserved);
+        fast::selfhost::LogLine("[2Fast:INFO ] ", { msg, n > 0 ? static_cast<size_t>(n) : 0 });
         fast::selfhost::shutdown();
         break;
+    }
     default:
         break;
     }
