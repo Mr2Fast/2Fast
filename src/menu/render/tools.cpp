@@ -72,7 +72,7 @@ static std::string_view message(const Menu& menu, const Row& row, char* buffer, 
     case ToolResult::model_timeout: return "The model didn't load";
     case ToolResult::spawn_failed: return "Spawn failed";
     case ToolResult::lost_track: return "Spawned, but lost track of it";
-    case ToolResult::spawn_unavailable: return "Needs VISE vehicle spawning";
+    case ToolResult::spawn_unavailable: return "Spawn unavailable in this build";
     case ToolResult::giving: return "Giving";
     case ToolResult::given: return "Given";
     case ToolResult::give_failed: return "Give failed";

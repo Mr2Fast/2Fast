@@ -186,7 +186,7 @@ void Updater::check()
         return;
     case Verdict::incompatible:
         publish(Stage::current, Problem::none, 0);
-        log(false, "2Fast: " + latest + " needs another VISE or game build, not offered");
+        log(false, "2Fast: " + latest + " needs a different game or host build, not offered");
         return;
     case Verdict::mismatched:
     case Verdict::unsafe:
