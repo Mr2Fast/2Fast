@@ -2,19 +2,33 @@
 
 All notable changes to 2Fast are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 2Fast uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.6.0] - 2026-12-25
 
-### Fixed
+### Added
 
-- Spawning works on this build. The plugin now finds the game's vehicle create-queue submit function with a byte pattern at startup and feeds it the VISE create-vehicle request layout, so cars spawn instead of reporting "Spawn unavailable in this build". The spawner also logs every request and the reason a spawn failed, so a bad spawn names itself in the log.
-- The plugin log no longer freezes while the loader tails it. The loader opens the log with read, write and delete sharing, and the plugin appends through a shared open, so heartbeats and menu lines keep flowing while you watch.
-- Online player pools release their game lock even when a game call faults, so a leaked pool mutex can no longer freeze an online session.
+- Standalone mode: 2Fast no longer needs VISE. `2Fast.dll` hosts the whole menu itself, and the new `2FastLoader.exe` injects it into a running game with a double-click. The loader can also watch a live game and tail the plugin log, and every exit path pauses so you can read what happened.
+- The menu opens by itself the moment 2Fast loads, while the world keeps running. Insert still toggles it shut and open again.
+- Loadout page: hand yourself any weapon or item from the game's own lists, one at a time or all at once.
+- Teleport grew up: 450 landmarks grouped into 12 place categories, plus waypoints, online players and undo.
+- World controls: set the time of day, switch between seven weather types and freeze time.
+- New player options: explosive ammo, a one-tap heal, no ragdoll, infinite stamina, infinite ammo and fast run.
+- Online sessions detect FasterMP stand-ins on any ped model and read the player pool, so online interactions work in FasterMP-style sessions.
 
 ### Changed
 
 - Everything that acts on the game now starts off: the photo header, the updater and the new online player scan default to off. Settings gained an Online players switch that watches the player pool once a second while you are online.
 - The plugin tick logs a proof-of-life line every 30 seconds with session state, which tells a frozen game apart from a stuck menu cycle.
 - The README and installation guide now match what ships: the full feature list, auto-open behavior, rebindable keys with the pin key, and the standalone loader install path.
+- Menu text, prompts and dialogs no longer carry VISE's name; everything reads as 2Fast.
+
+### Fixed
+
+- Spawning works on this build. The plugin now finds the game's vehicle create-queue submit function with a byte pattern at startup and feeds it the VISE create-vehicle request layout, so cars spawn instead of reporting "Spawn unavailable in this build". The spawner also logs every request and the reason a spawn failed, so a bad spawn names itself in the log.
+- The game no longer freezes or crashes when the menu loads alongside it. The menu cycle drives on the game's own thread with full script context, native hashes resolve against the title image, the script current is scanned across every thread-local slot, and a timer fallback keeps the tick alive when the ped native goes quiet. When the game loads slowly, the fallback worker drives the menu but hands it straight back to the game's threads once they wake, and every gameplay action waits for the world instead of half-running and faulting.
+- The plugin log no longer freezes while the loader tails it. The loader opens the log with read, write and delete sharing, and the plugin appends through a shared open, so heartbeats and menu lines keep flowing while you watch.
+- Online player pools release their game lock even when a game call faults, so a leaked pool mutex can no longer freeze an online session.
+- Every unhandled crash now writes its code, address and thread into the plugin log before Windows takes over.
+- The loader injects into `game_scarlett_master.exe` alongside `vodka.exe`, so every FasterMP launch path gets 2Fast.
 
 ## [0.5.1] - 2026-12-22
 
@@ -196,7 +210,8 @@ All notable changes to 2Fast are listed here. The format follows [Keep a Changel
 - First build as a VISE plugin (ABI 1.10) for GTA VI 1.0.2.1.
 - F3 opens and closes a test overlay in the top left. 2Fast starts closed.
 
-[Unreleased]: https://github.com/Mr2Fast/2Fast/compare/v0.5.1...HEAD
+[Unreleased]: https://github.com/Mr2Fast/2Fast/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/Mr2Fast/2Fast/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/Mr2Fast/2Fast/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/Mr2Fast/2Fast/compare/v0.4.4...v0.5.0
 [0.4.4]: https://github.com/Mr2Fast/2Fast/releases/tag/v0.4.4

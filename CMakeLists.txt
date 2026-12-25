@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(2Fast VERSION 0.5.1 LANGUAGES CXX)
+project(2Fast VERSION 0.6.0 LANGUAGES CXX)
 
 if(NOT WIN32 OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8 OR NOT CMAKE_CXX_COMPILER_ARCHITECTURE_ID STREQUAL "x64")
     message(FATAL_ERROR "2Fast requires Windows x64. Configure Visual Studio with -A x64.")

@@ -24,7 +24,7 @@
 4. Start the game and load story mode, or join an online session.
 5. The menu opens on its own in the top-left corner. Insert toggles it shut and open again.
 
-`vise.log` should contain a line like `2Fast: ready, v0.5.1, ABI 1.10, GTA VI 1.0.2.1, auto-opening (Insert toggles)`.
+`vise.log` should contain a line like `2Fast: ready, v0.6.0, ABI 1.10, GTA VI 1.0.2.1, auto-opening (Insert toggles)`.
 
 ### Standalone, without VISE
 
