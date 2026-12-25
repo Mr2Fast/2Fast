@@ -146,10 +146,24 @@ void VISE_CALL HostLog(void* ctx, vise_log_level_t level, vise_str_view_t messag
 
 // ---- Crash visibility ----
 // The game has died without a trace: no WER event, no dump, no shutdown
-// lines. Log every unhandled fault (code, address, owning module, thread) so
-// the next crash names itself in 2fast_selfhost.log instead of vanishing.
+// lines. Log every unhandled fault (code, address, owning module, thread, the
+// read/write direction, and a backtrace) so the next crash names itself in
+// 2fast_selfhost.log instead of vanishing.
 // Deliberately does NOT take g_log_mutex — the fault may happen on the
 // thread that already holds it.
+extern "C" unsigned short __stdcall RtlCaptureStackBackTrace(unsigned long, unsigned long, void**, unsigned long*);
+
+// SEH wrapper around the backtrace capture: a corrupted stack can fault inside
+// it, and this function holds no objects needing unwinding so __try is legal here.
+unsigned short SafeBackTrace(void** frames, unsigned long max)
+{
+    __try {
+        return RtlCaptureStackBackTrace(0, max, frames, nullptr);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 0;
+    }
+}
+
 void LogException(const char* tag, EXCEPTION_POINTERS* info)
 {
     const auto* record = info->ExceptionRecord;
@@ -161,19 +175,63 @@ void LogException(const char* tag, EXCEPTION_POINTERS* info)
                           reinterpret_cast<LPCSTR>(record->ExceptionAddress), &module) &&
         module != nullptr)
         GetModuleFileNameA(module, module_name, static_cast<DWORD>(sizeof(module_name)));
-    char msg[384];
-    const int n = std::snprintf(msg, sizeof(msg), "%s: 0x%08X at %p (%s), thread %llu", tag,
+
+    char access_desc[80] = "";
+    if (record->ExceptionCode == EXCEPTION_ACCESS_VIOLATION && record->NumberParameters >= 2) {
+        const long long what = record->ExceptionInformation[0];
+        const char* kind = what == 1 ? "write" : (what == 8 ? "execute" : "read");
+        std::snprintf(access_desc, sizeof(access_desc), ", %s at %p", kind,
+                      reinterpret_cast<void*>(record->ExceptionInformation[1]));
+    }
+
+    char msg[448];
+    const int n = std::snprintf(msg, sizeof(msg), "%s: 0x%08X at %p (%s), thread %llu%s", tag,
                                 record->ExceptionCode, record->ExceptionAddress, module_name,
-                                static_cast<unsigned long long>(GetCurrentThreadId()));
-    if (n <= 0)
-        return;
-    OutputDebugStringA(msg);
+                                static_cast<unsigned long long>(GetCurrentThreadId()), access_desc);
+
+    std::string text;
+    if (n > 0)
+        text.assign(msg, static_cast<size_t>(n));
+    OutputDebugStringA(text.c_str());
     OutputDebugStringA("\n");
+
+    // Backtrace: name the call chain that reached the fault so an engine null
+    // write can be tied to a native or subsystem without symbols.
+    void* frames[20] = {};
+    const unsigned short got = SafeBackTrace(frames, 20);
+    std::string bt;
+    for (unsigned short i = 0; i < got; ++i) {
+        HMODULE m2 = nullptr;
+        char nm2[MAX_PATH] = "?";
+        if (frames[i] != nullptr &&
+            GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                              GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                              reinterpret_cast<LPCSTR>(frames[i]), &m2) &&
+            m2 != nullptr) {
+            GetModuleFileNameA(m2, nm2, static_cast<DWORD>(sizeof(nm2)));
+            const char* base = nm2;
+            for (const char* p = nm2; *p != '\0'; ++p)
+                if (*p == '\\') base = p + 1;
+            const auto* base_ptr = reinterpret_cast<unsigned char*>(m2);
+            const auto* frame_ptr = reinterpret_cast<unsigned char*>(frames[i]);
+            char line[176];
+            const int ln = std::snprintf(line, sizeof(line), "\n  #%u %p %s+0x%llX",
+                                         static_cast<unsigned>(i), frames[i], base,
+                                         static_cast<unsigned long long>(frame_ptr - base_ptr));
+            if (ln > 0) bt.append(line, static_cast<size_t>(ln));
+        } else {
+            char line[80];
+            const int ln = std::snprintf(line, sizeof(line), "\n  #%u %p ?",
+                                         static_cast<unsigned>(i), frames[i]);
+            if (ln > 0) bt.append(line, static_cast<size_t>(ln));
+        }
+    }
+
     if (g_log_path.empty())
         return;
     std::FILE* f = _fsopen(g_log_path.c_str(), "ab", _SH_DENYNO);
     if (f != nullptr) {
-        std::fprintf(f, "[2Fast:ERROR] %s\n", msg);
+        std::fprintf(f, "[2Fast:ERROR] %s%s\n", text.c_str(), bt.c_str());
         std::fclose(f);
     }
 }
@@ -860,6 +918,8 @@ std::atomic<uint64_t> g_cycles{0};
 std::atomic<int64_t> g_cycle_start_ms{0};       // when the busy cycle started
 std::atomic<uint64_t> g_cycle_stuck_thread{0};  // thread holding the busy cycle
 std::atomic<bool> g_stuck_logged{false};        // log one force-release per episode
+std::atomic<uint64_t> g_cycle_gen{0};           // bumped on every force-release; a stale
+                                                // cycle must not release a newer owner's flag
 constexpr int64_t kCycleStuckMs = 4000;         // older than this: a game call blocked
 
 int64_t NowMs()
@@ -940,6 +1000,7 @@ void TryCyclePaced()
         const int64_t started = g_cycle_start_ms.load(std::memory_order_relaxed);
         if (started != 0 && NowMs() - started > kCycleStuckMs) {
             g_cycle_busy.store(false, std::memory_order_relaxed);
+            g_cycle_gen.fetch_add(1, std::memory_order_relaxed);
             if (!g_stuck_logged.exchange(true, std::memory_order_relaxed)) {
                 char msg[128];
                 const int n = std::snprintf(msg, sizeof(msg),
@@ -954,13 +1015,19 @@ void TryCyclePaced()
         return;
     }
     g_cycle_start_ms.store(NowMs(), std::memory_order_relaxed);
+    const uint64_t my_gen = g_cycle_gen.load(std::memory_order_relaxed);
     g_cycle_stuck_thread.store(GetCurrentThreadId(), std::memory_order_relaxed);
     const int64_t now = NowMs();
     if (now - g_cycle_last_ms.load(std::memory_order_relaxed) >= 6)
         RunCycle();
-    g_cycle_stuck_thread.store(0, std::memory_order_relaxed);
-    g_stuck_logged.store(false, std::memory_order_relaxed);
-    g_cycle_busy.store(false, std::memory_order_relaxed);
+    // A force-release while we ran bumped the generation: a newer owner holds
+    // the flag now, so releasing here would let another cycle stack on top of
+    // that owner and race the game's script state.
+    if (g_cycle_gen.load(std::memory_order_relaxed) == my_gen) {
+        g_cycle_stuck_thread.store(0, std::memory_order_relaxed);
+        g_stuck_logged.store(false, std::memory_order_relaxed);
+        g_cycle_busy.store(false, std::memory_order_relaxed);
+    }
 }
 
 // Shared entry of the installed native hooks: rcx carries the native call
