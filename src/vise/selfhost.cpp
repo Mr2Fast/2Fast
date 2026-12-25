@@ -896,6 +896,11 @@ bool HasScriptCurrent() noexcept
 void RunCycle()
 {
     if (!g_cycle_on.load(std::memory_order_relaxed)) return;
+    // Tell the plugin whether this cycle's thread can reach script state.
+    // Gameplay natives read the caller's script through TLS and fault without
+    // it; the plugin gates those actions on this flag. TryCyclePaced keeps one
+    // cycle running at a time, so the value stays true for this thread's reads.
+    fast::vise::script_current.store(HasScriptCurrent(), std::memory_order_relaxed);
     const int64_t now = NowMs();
     const int64_t prev = g_cycle_last_ms.exchange(now, std::memory_order_relaxed);
     const double dt = prev != 0 ? static_cast<double>(now - prev) / 1000.0 : 0.0;
@@ -1154,15 +1159,24 @@ void WorkerMain()
                 NowMs() - installed >= 20000) {
                 degraded = true;
                 const char* warn = "no cycle in 20s: worker-driven cycle fallback; "
-                                   "script-state natives may fault (caught, not fatal)";
+                                   "gameplay waits for the game's script thread";
                 LogLine("[2Fast:WARN ] ", { warn, std::strlen(warn) });
             }
             if (degraded) {
-                const auto frame_start = steady_clock::now();
-                TryCyclePaced();
-                const auto spent = steady_clock::now() - frame_start;
-                if (spent < milliseconds(8))
-                    std::this_thread::sleep_for(milliseconds(8) - spent);
+                // Hand the cycle to the game thread as soon as the hooks are
+                // driving again. A worker cycle carries no script context, so
+                // its gameplay natives fault; the worker only fills the gap
+                // while the hook is silent.
+                const uint64_t owner = g_cycle_thread.load(std::memory_order_relaxed);
+                const bool hook_live = owner != 0 &&
+                                       NowMs() - g_cycle_last_ms.load(std::memory_order_relaxed) <= 500;
+                if (!hook_live) {
+                    const auto frame_start = steady_clock::now();
+                    TryCyclePaced();
+                    const auto spent = steady_clock::now() - frame_start;
+                    if (spent < milliseconds(8))
+                        std::this_thread::sleep_for(milliseconds(8) - spent);
+                }
             }
             // Heartbeat: proves the worker is alive and shows whether cycles
             // run, so a silent death can be told apart from a stuck one.
@@ -1178,8 +1192,8 @@ void WorkerMain()
             }
         }
     } else {
-        const char* warn = "hook unavailable: worker-driven cycle; script-state "
-                           "natives may fault (caught, not fatal)";
+        const char* warn = "hook unavailable: worker-driven cycle; "
+                           "gameplay waits for a script context";
         LogLine("[2Fast:WARN ] ", { warn, std::strlen(warn) });
         int64_t beat = NowMs();
         while (!g_host.quit.load(std::memory_order_relaxed)) {

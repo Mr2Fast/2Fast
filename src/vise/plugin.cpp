@@ -10,6 +10,7 @@
 #include "menu/overlay.hpp"
 #include "menu/render/esp.hpp"
 #include "platform/platform.hpp"
+#include "plugin.hpp"
 #include "preview/store/store.hpp"
 #include "update/install.hpp"
 #include "update/updater.hpp"
@@ -115,6 +116,24 @@ std::atomic<std::uint64_t> last_frame{0};
 std::atomic<std::uint64_t> last_tick{0};
 constexpr std::uint64_t frame_timeout_ms = 500;
 
+std::atomic<bool> no_context_logged{false};
+
+// Gameplay natives reach the caller's script through thread-local state, so
+// they fault on a cycle thread that has none: a degraded worker cycle, or a
+// game that has not finished loading. Every native-touching action checks
+// this first and waits — saying why once — instead of faulting silently.
+bool has_script_context() noexcept
+{
+    return fast::vise::script_current.load(std::memory_order_relaxed);
+}
+
+void note_missing_context()
+{
+    if (!no_context_logged.exchange(true))
+        session.host.log(VISE_LOG_WARN,
+            "2Fast: no script context yet - the game is still loading or paused; gameplay actions wait for it");
+}
+
 char letter_for(std::uint32_t key, std::uint32_t modifiers) noexcept
 {
     const bool shift = (modifiers & VISE_KEY_MOD_SHIFT) != 0;
@@ -204,7 +223,7 @@ void VISE_CALL on_hud(void*, const vise_draw_api_v1* draw)
     const auto previous = last_frame.exchange(now);
     if (state == Panel::closed) {
         overlay.hide(*draw);
-        if (!session.offline)
+        if (!session.offline && has_script_context())
             fast::ui::esp_overlay(*draw, session.host, session.menu.preferences.esp, session.menu.online);
         return;
     }
@@ -217,7 +236,8 @@ void VISE_CALL on_hud(void*, const vise_draw_api_v1* draw)
         return;
     }
     if (state == Panel::visible && panel == Panel::visible) {
-        fast::ui::esp_overlay(*draw, session.host, session.menu.preferences.esp, session.menu.online);
+        if (has_script_context())
+            fast::ui::esp_overlay(*draw, session.host, session.menu.preferences.esp, session.menu.online);
         overlay.draw(*draw, display.load(), now);
     }
 }
@@ -272,10 +292,13 @@ bool navigate(bool opening)
     const auto action = key != Action::none ? key : controller;
     const auto now = fast::now_ms();
     const bool pending = session.gameplay.pending();
-    if (action == Action::back || panel != Panel::visible)
-        session.gameplay.cancel(session.host);
-    else if (pending)
+    const bool has_context = has_script_context();
+    if (action == Action::back || panel != Panel::visible) {
+        if (has_context)
+            session.gameplay.cancel(session.host);
+    } else if (pending && has_context) {
         menu.result = session.gameplay.update(session.host, now);
+    }
     const auto command = menu.handle(action);
     bool keep_open = true;
     switch (command.kind) {
@@ -291,9 +314,14 @@ bool navigate(bool opening)
         std::snprintf(begin, sizeof(begin), "2Fast: tool %.*s", static_cast<int>(name.size()), name.data());
         session.host.log(VISE_LOG_INFO, begin);
         if (!pending) {
-            menu.result = session.gameplay.run(session.host, command.tool, command.choice, now);
-            if (command.tool == fast::Tool::dump_server)
-                menu.dump = session.gameplay.dump_result();
+            if (!has_context) {
+                menu.result = ToolResult::unavailable;
+                note_missing_context();
+            } else {
+                menu.result = session.gameplay.run(session.host, command.tool, command.choice, now);
+                if (command.tool == fast::Tool::dump_server)
+                    menu.dump = session.gameplay.dump_result();
+            }
             const auto outcome = fast::result_name(menu.result);
             char message[96];
             std::snprintf(message, sizeof(message), "2Fast: %.*s -> %.*s", static_cast<int>(name.size()), name.data(),
@@ -304,7 +332,12 @@ bool navigate(bool opening)
     }
     case Command::Kind::spawn: {
         menu.spawned = command.vehicle;
-        menu.result = session.spawner.request(session.host, command.vehicle, menu.preferences.spawn_options, now);
+        if (!has_context) {
+            menu.result = ToolResult::unavailable;
+            note_missing_context();
+        } else {
+            menu.result = session.spawner.request(session.host, command.vehicle, menu.preferences.spawn_options, now);
+        }
         const auto outcome = fast::result_name(menu.result);
         char message[96];
         std::snprintf(message, sizeof(message), "2Fast: spawn vehicle %u -> %.*s", static_cast<unsigned>(command.vehicle),
@@ -317,8 +350,14 @@ bool navigate(bool opening)
         char begin[48];
         std::snprintf(begin, sizeof(begin), "2Fast: give %.*s", static_cast<int>(name.size()), name.data());
         session.host.log(VISE_LOG_INFO, begin);
-        if (!session.gameplay.pending())
-            menu.result = session.giver.request(session.host, command.tool, command.choice, now);
+        if (!session.gameplay.pending()) {
+            if (!has_context) {
+                menu.result = ToolResult::unavailable;
+                note_missing_context();
+            } else {
+                menu.result = session.giver.request(session.host, command.tool, command.choice, now);
+            }
+        }
         const auto outcome = fast::result_name(menu.result);
         char message[96];
         std::snprintf(message, sizeof(message), "2Fast: give %.*s -> %.*s", static_cast<int>(name.size()), name.data(),
@@ -433,7 +472,8 @@ void VISE_CALL on_tick(void*, double)
             " players=" + std::to_string(static_cast<unsigned>(online.count)) +
             " fastermp=" + (online.fastermp ? "1" : "0"));
     }
-    if (session.menu.preferences.online_scan && online_now >= session.online_at) {
+    const bool has_context = has_script_context();
+    if (has_context && session.menu.preferences.online_scan && online_now >= session.online_at) {
         session.online_at = online_now + 1000;
         const vise::game::NativeInvoker game(session.host);
         if (!session.network_safe)
@@ -467,7 +507,8 @@ void VISE_CALL on_tick(void*, double)
         if (panel == Panel::visible)
             display = session.menu;
     }
-    session.aimbot.update(session.host, session.menu.preferences.aim, session.menu.online, online_now);
+    if (has_context)
+        session.aimbot.update(session.host, session.menu.preferences.aim, session.menu.online, online_now);
     if (panel != Panel::closed)
         update_panel();
     if (panel == Panel::closed && session.polling) {
@@ -477,33 +518,38 @@ void VISE_CALL on_tick(void*, double)
         typing = false;
         typed.clear();
     }
-    if (const auto spawn = session.spawner.update(session.host, fast::now_ms()); spawn != ToolResult::none) {
-        auto& menu = session.menu;
-        if (spawn == ToolResult::spawned) {
-            menu.preferences.recent.push_front(session.spawner.vehicle());
-            session.save_at = fast::now_ms() + 350;
-        }
-        menu.spawned = session.spawner.vehicle();
-        menu.result = spawn;
-        menu.progress = 0;
-        display = menu;
-    } else if (session.menu.result == ToolResult::spawning) {
-        session.menu.progress = static_cast<std::uint8_t>(session.spawner.progress());
-        display = session.menu;
-    }
-    if (session.giver.busy()) {
-        const auto give = session.giver.update(session.host, fast::now_ms());
-        if (give != ToolResult::none) {
+    if (has_context) {
+        if (const auto spawn = session.spawner.update(session.host, fast::now_ms()); spawn != ToolResult::none) {
             auto& menu = session.menu;
-            menu.result = give;
+            if (spawn == ToolResult::spawned) {
+                menu.preferences.recent.push_front(session.spawner.vehicle());
+                session.save_at = fast::now_ms() + 350;
+            }
+            menu.spawned = session.spawner.vehicle();
+            menu.result = spawn;
             menu.progress = 0;
             display = menu;
+        } else if (session.menu.result == ToolResult::spawning) {
+            session.menu.progress = static_cast<std::uint8_t>(session.spawner.progress());
+            display = session.menu;
         }
-    } else if (session.menu.result == ToolResult::giving) {
-        session.menu.progress = static_cast<std::uint8_t>(session.giver.progress());
-        display = session.menu;
     }
-    session.toggles.update(session.host, session.menu.preferences.toggles, fast::now_ms());
+    if (has_context) {
+        if (session.giver.busy()) {
+            const auto give = session.giver.update(session.host, fast::now_ms());
+            if (give != ToolResult::none) {
+                auto& menu = session.menu;
+                menu.result = give;
+                menu.progress = 0;
+                display = menu;
+            }
+        } else if (session.menu.result == ToolResult::giving) {
+            session.menu.progress = static_cast<std::uint8_t>(session.giver.progress());
+            display = session.menu;
+        }
+    }
+    if (has_context)
+        session.toggles.update(session.host, session.menu.preferences.toggles, fast::now_ms());
     if (auto* updater = session.updater.get()) {
         if (session.menu.preferences.updates)
             updater->start();
