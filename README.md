@@ -34,11 +34,13 @@ This project is in early development and contributions are highly appreciated
 - **Aim**: lock-on aimbot with bone choice, aim cone, lock priority, line of sight, prediction and auto-fire
 - **Esp**: online player markers with index tags, distance, health rails and three visual styles
 - **Online**: FasterMP session roster with teleport to players, live session status on Home, and ESP and aimbot that include online players
-- **Settings**: UI scale, panel opacity and remembered toggles, saved to `2Fast.ini` with your spawn options, favorites and recent cars
+- **Settings**: UI scale, panel opacity, remembered toggles and an Online players scan switch, saved to `2Fast.ini` with your spawn options, favorites and recent cars
 - Full controller support, with native DualSense and DualSense Edge input over USB or Bluetooth
 - Button prompts that follow the device you are using
 - Optional photo header from your own screenshot
-- Built-in updater that asks before installing a new release, with a setting to turn it off
+- Built-in updater that asks before installing a new release — off until you turn it on in Settings
+
+Everything that acts on the game starts off. Toggles, the photo header, the updater and the online player scan are all opt-in from Settings, and Restore defaults keeps your toggles, favorites and recent cars while resetting the rest.
 
 ## Compatibility
 

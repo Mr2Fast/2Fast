@@ -4,6 +4,17 @@ All notable changes to 2Fast are listed here. The format follows [Keep a Changel
 
 ## [Unreleased]
 
+### Fixed
+
+- Spawning works on this build. The plugin now finds the game's vehicle create-queue submit function with a byte pattern at startup and feeds it the VISE create-vehicle request layout, so cars spawn instead of reporting "Spawn unavailable in this build". The spawner also logs every request and the reason a spawn failed, so a bad spawn names itself in the log.
+- The plugin log no longer freezes while the loader tails it. The loader opens the log with read, write and delete sharing, and the plugin appends through a shared open, so heartbeats and menu lines keep flowing while you watch.
+- Online player pools release their game lock even when a game call faults, so a leaked pool mutex can no longer freeze an online session.
+
+### Changed
+
+- Everything that acts on the game now starts off: the photo header, the updater and the new online player scan default to off. Settings gained an Online players switch that watches the player pool once a second while you are online.
+- The plugin tick logs a proof-of-life line every 30 seconds with session state, which tells a frozen game apart from a stuck menu cycle.
+
 ## [0.5.1] - 2026-12-22
 
 ### Changed
