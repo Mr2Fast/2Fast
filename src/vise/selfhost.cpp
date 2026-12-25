@@ -857,6 +857,10 @@ std::atomic<bool> g_cycle_busy{false};
 std::atomic<int64_t> g_cycle_last_ms{0};
 std::atomic<bool> g_cycle_on{true};
 std::atomic<uint64_t> g_cycles{0};
+std::atomic<int64_t> g_cycle_start_ms{0};       // when the busy cycle started
+std::atomic<uint64_t> g_cycle_stuck_thread{0};  // thread holding the busy cycle
+std::atomic<bool> g_stuck_logged{false};        // log one force-release per episode
+constexpr int64_t kCycleStuckMs = 4000;         // older than this: a game call blocked
 
 int64_t NowMs()
 {
@@ -929,11 +933,33 @@ void RunCycle()
 void TryCyclePaced()
 {
     bool idle = false;
-    if (!g_cycle_busy.compare_exchange_strong(idle, true, std::memory_order_relaxed))
+    if (!g_cycle_busy.compare_exchange_strong(idle, true, std::memory_order_relaxed)) {
+        // A cycle whose game call blocks never returns, and its busy flag
+        // freezes every other driver. Force it free once it has held for too
+        // long so the menu survives; the stuck thread may still finish later.
+        const int64_t started = g_cycle_start_ms.load(std::memory_order_relaxed);
+        if (started != 0 && NowMs() - started > kCycleStuckMs) {
+            g_cycle_busy.store(false, std::memory_order_relaxed);
+            if (!g_stuck_logged.exchange(true, std::memory_order_relaxed)) {
+                char msg[128];
+                const int n = std::snprintf(msg, sizeof(msg),
+                    "menu cycle held over %lld ms on thread %llu; force-released, a game call may have blocked",
+                    static_cast<long long>(kCycleStuckMs),
+                    static_cast<unsigned long long>(
+                        g_cycle_stuck_thread.load(std::memory_order_relaxed)));
+                if (n > 0)
+                    LogLine("[2Fast:WARN ] ", { msg, static_cast<size_t>(n) });
+            }
+        }
         return;
+    }
+    g_cycle_start_ms.store(NowMs(), std::memory_order_relaxed);
+    g_cycle_stuck_thread.store(GetCurrentThreadId(), std::memory_order_relaxed);
     const int64_t now = NowMs();
     if (now - g_cycle_last_ms.load(std::memory_order_relaxed) >= 6)
         RunCycle();
+    g_cycle_stuck_thread.store(0, std::memory_order_relaxed);
+    g_stuck_logged.store(false, std::memory_order_relaxed);
     g_cycle_busy.store(false, std::memory_order_relaxed);
 }
 
