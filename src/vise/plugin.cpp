@@ -105,6 +105,7 @@ Session session;
 TypedLetters typed;
 std::atomic<bool> typing{false};
 std::atomic<Panel> panel{Panel::closed};
+std::atomic<bool> auto_open{false};
 std::atomic<fast::Menu> display{};
 fast::Overlay overlay;
 std::atomic<Action> keyboard{Action::none};
@@ -150,8 +151,10 @@ void VISE_CALL on_key(void*, std::uint32_t key, std::int32_t down, std::uint32_t
         Panel expected = Panel::closed;
         const bool opening =
             fast::focused() && panel.compare_exchange_strong(expected, Panel::requested);
-        if (!opening)
+        if (!opening) {
             panel = Panel::closed;
+            auto_open = false; // Insert also cancels a pending auto-open request
+        }
         session.host.log(VISE_LOG_INFO,
                          opening ? "2Fast: Insert requested the menu"
                                  : "2Fast: Insert closed the menu");
@@ -190,7 +193,7 @@ void VISE_CALL on_hud(void*, const vise_draw_api_v1* draw)
 {
     if (!fast::drawable(draw)) {
         last_frame = 0;
-        panel = Panel::closed;
+        panel = auto_open.load() ? Panel::requested : Panel::closed;
         return;
     }
 
@@ -206,7 +209,9 @@ void VISE_CALL on_hud(void*, const vise_draw_api_v1* draw)
     }
     if (!fast::focused() || (previous && now - previous > frame_timeout_ms) ||
         (state == Panel::visible && now - tick_time > frame_timeout_ms)) {
-        panel = Panel::closed;
+        // A pending auto-open survives an unfocused frame at injection time:
+        // it waits for the game window to come back to the foreground.
+        panel = auto_open.load() ? Panel::requested : Panel::closed;
         overlay.hide(*draw);
         return;
     }
@@ -357,8 +362,16 @@ void update_panel()
 {
     const auto frame = last_frame.load();
     std::int32_t menu_open = 0;
-    if (!frame || fast::now_ms() - frame > frame_timeout_ms || !fast::focused() ||
-        session.host.is_menu_open(&menu_open) != VISE_OK || menu_open) {
+    // While the auto-open request is pending, tolerate a missing first frame
+    // (the first hud callback hasn't fired yet) and an unfocused window: the
+    // request waits until the game is focused and drawing again.
+    if ((frame == 0 && !auto_open.load()) ||
+        (frame != 0 && fast::now_ms() - frame > frame_timeout_ms) ||
+        !fast::focused() || session.host.is_menu_open(&menu_open) != VISE_OK || menu_open) {
+        if (auto_open.load()) {
+            panel = Panel::requested;
+            return;
+        }
         panel = Panel::closed;
         return;
     }
@@ -379,8 +392,10 @@ void update_panel()
     }
     last_tick = fast::now_ms();
     Panel pending = Panel::requested;
-    if (panel.compare_exchange_strong(pending, Panel::visible))
+    if (panel.compare_exchange_strong(pending, Panel::visible)) {
+        auto_open = false;
         session.host.log(VISE_LOG_INFO, "2Fast: menu opened");
+    }
 }
 
 void save_changes()
@@ -608,7 +623,7 @@ vise_status_t plugin_init(const vise_host_api_v1* api)
     const ::vise::Host host(api);
     if (const auto status = host.check(); status != VISE_OK) {
         if (api && api->size >= sizeof(*api) && api->abi_major == VISE_ABI_MAJOR)
-            host.log(VISE_LOG_ERROR, "2Fast: incompatible host, requires VISE ABI " FAST_VISE_ABI);
+            host.log(VISE_LOG_ERROR, "2Fast: incompatible host, requires ABI " FAST_VISE_ABI);
         return status;
     }
     if (session.host)
@@ -624,7 +639,13 @@ vise_status_t plugin_init(const vise_host_api_v1* api)
     }
     host.log(VISE_LOG_INFO, session.offline
         ? "2Fast: offline host, ABI " FAST_VISE_ABI ", tick only"
-        : "2Fast: ready, v" FAST_VERSION ", ABI " FAST_VISE_ABI ", GTA VI " FAST_GAME_BUILD ", closed (Insert)");
+        : "2Fast: ready, v" FAST_VERSION ", ABI " FAST_VISE_ABI ", GTA VI " FAST_GAME_BUILD
+          ", auto-opening (Insert toggles)");
+    if (!session.offline) {
+        // Show the menu as soon as injection succeeds. Insert still toggles it.
+        auto_open = true;
+        panel = Panel::requested;
+    }
     return VISE_OK;
 }
 

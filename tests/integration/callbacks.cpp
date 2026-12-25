@@ -432,6 +432,8 @@ int main()
 
     host = make_host();
     CHECK(vise_plugin_init(&host, &info) == VISE_OK);
+    key(nullptr, VK_INSERT, 1, 0);
+    key(nullptr, VK_INSERT, 0, 0); // cancel auto-open; the suite drives the menu from Insert
     CHECK(vise::view(info.name) == "2Fast Menu" && tick && hud && key);
     CHECK(vise_plugin_init(&host, &info) == VISE_ERR_ALREADY_REGISTERED);
     pad = {1, fast::Prompts::xbox, 0, 0, true, true};
@@ -655,6 +657,8 @@ int main()
     CHECK(!tick && !key && !hud);
     bridge_available = false;
     CHECK(vise_plugin_init(&host, &info) == VISE_OK);
+    key(nullptr, VK_INSERT, 1, 0);
+    key(nullptr, VK_INSERT, 0, 0); // cancel auto-open; the suite drives the menu from Insert
     step(false);
     toggle();
     step(true);
@@ -680,6 +684,8 @@ int main()
     saved.close();
     std::ofstream(preferences) << "[2Fast]\nscale=120\nopacity=invalid\n";
     CHECK(vise_plugin_init(&host, &info) == VISE_OK);
+    key(nullptr, VK_INSERT, 1, 0);
+    key(nullptr, VK_INSERT, 0, 0); // cancel auto-open; the suite drives the menu from Insert
     step(false);
     toggle();
     step(true);
@@ -710,6 +716,8 @@ int main()
     CHECK(screen.find("110%") != std::string::npos);
     vise_plugin_shutdown(&host);
     CHECK(vise_plugin_init(&host, &info) == VISE_OK);
+    key(nullptr, VK_INSERT, 1, 0);
+    key(nullptr, VK_INSERT, 0, 0); // cancel auto-open; the suite drives the menu from Insert
     step(false);
     toggle();
     step(true);
@@ -729,6 +737,8 @@ int main()
     world = {};
     std::ofstream(preferences) << "[2Fast]\nscale=100\nopacity=95\nremember_toggles=1\ntoggles=god_mode,infinite_stamina\n";
     CHECK(vise_plugin_init(&host, &info) == VISE_OK);
+    key(nullptr, VK_INSERT, 1, 0);
+    key(nullptr, VK_INSERT, 0, 0); // cancel auto-open; the suite drives the menu from Insert
     step(false);
     CHECK(world.invincible.contains(world.player.lo) && world.stamina.contains(world.player.lo));
     toggle();
@@ -749,6 +759,8 @@ int main()
     world = {};
     std::ofstream(preferences) << "[2Fast]\nscale=100\nopacity=95\nremember_toggles=0\ntoggles=god_mode\n";
     CHECK(vise_plugin_init(&host, &info) == VISE_OK);
+    key(nullptr, VK_INSERT, 1, 0);
+    key(nullptr, VK_INSERT, 0, 0); // cancel auto-open; the suite drives the menu from Insert
     step(false);
     clock_ms += 300;
     step(false);
@@ -756,6 +768,8 @@ int main()
     vise_plugin_shutdown(&host);
     std::ofstream(preferences) << "[2Fast]\nscale=100\nopacity=95\nremember_toggles=1\ntoggles=god_mode,bogus\n";
     CHECK(vise_plugin_init(&host, &info) == VISE_OK);
+    key(nullptr, VK_INSERT, 1, 0);
+    key(nullptr, VK_INSERT, 0, 0); // cancel auto-open; the suite drives the menu from Insert
     step(false);
     CHECK(world.invincible.empty() && world.calls == 0);
     vise_plugin_shutdown(&host);
