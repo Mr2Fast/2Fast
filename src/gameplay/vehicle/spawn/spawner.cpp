@@ -48,25 +48,42 @@ ToolResult Spawner::request(vise::Host host, std::uint16_t vehicle, std::uint8_t
         options = chosen;
         return ToolResult::spawning;
     }
-    if (!resolve(host))
+    {
+        char message[160];
+        const int n = std::snprintf(message, sizeof(message), "2Fast: spawn request %.*s hash 0x%llX",
+                                    static_cast<int>(entry->name.size()), entry->name.data(),
+                                    static_cast<unsigned long long>(entry->hash));
+        if (n > 0)
+            host.log(VISE_LOG_INFO, message);
+    }
+    if (!resolve(host)) {
+        host.log(VISE_LOG_WARN, "2Fast: spawn unavailable - create native not resolved");
         return ToolResult::spawn_unavailable;
+    }
 
     const NativeInvoker game(host);
     const auto player = vise::game::Player::local(game).ped_handle();
-    if (!available(game, player))
+    if (!available(game, player)) {
+        host.log(VISE_LOG_WARN, "2Fast: spawn request has no player ped");
         return ToolResult::no_player;
+    }
     const auto driving = game.try_call<NativeHandle>(PED::GET_VEHICLE_PED_IS_USING, player, false);
-    if (!driving)
+    if (!driving) {
+        host.log(VISE_LOG_WARN, "2Fast: spawn request could not read the ped's vehicle");
         return ToolResult::unavailable;
+    }
     const auto anchor = driving->valid() ? *driving : player;
     const auto position = read_vec3(game, ENTITY::GET_ENTITY_COORDS, anchor, true);
     const auto heading = read_float(game, ENTITY::GET_ENTITY_HEADING, anchor);
-    if (!position || !heading)
+    if (!position || !heading) {
+        host.log(VISE_LOG_WARN, "2Fast: spawn request could not read coords or heading");
         return ToolResult::unavailable;
+    }
 
     release_model(host);
     if (!game.invoke_void(STREAMING::REQUEST_MODEL, entry->hash)) {
         phase = Phase::idle;
+        host.log(VISE_LOG_WARN, "2Fast: spawn model request failed");
         return ToolResult::unavailable;
     }
     current = vehicle;

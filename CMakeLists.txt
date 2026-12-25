@@ -248,6 +248,10 @@ if(BUILD_TESTING)
     target_link_libraries(spawn_tests PRIVATE fast_gameplay)
     add_test(NAME spawn COMMAND spawn_tests)
 
+    add_executable(vehicle_shim_tests tests/vise/vehicle_create.cpp)
+    target_link_libraries(vehicle_shim_tests PRIVATE fast_common)
+    add_test(NAME vehicle_shim COMMAND vehicle_shim_tests)
+
     add_executable(loadout_tests tests/gameplay/loadout.cpp)
     target_link_libraries(loadout_tests PRIVATE fast_gameplay)
     add_test(NAME loadout COMMAND loadout_tests)

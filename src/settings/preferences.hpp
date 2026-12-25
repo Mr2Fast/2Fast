@@ -60,8 +60,13 @@ struct Preferences {
     std::uint8_t scale = 100;
     std::uint8_t opacity = 95;
     bool remember_toggles = true;
-    bool photos = true;
-    bool updates = true;
+    // Everything that acts on the game starts off; the user turns each one on
+    // in the menu. The online poll used to walk the player pools on every
+    // tick and is the first thing to re-enable when chasing the
+    // online-session freeze.
+    bool photos = false;
+    bool updates = false;
+    bool online_scan = false;
     update::Version skip_update{};
     std::uint16_t toggles = 0;
     std::uint8_t spawn_options = default_spawn_options;

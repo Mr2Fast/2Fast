@@ -20,7 +20,7 @@ enum class Icon : std::uint8_t {
 };
 
 enum class RowKind : std::uint8_t { link, action, toggle, choice, car, field, binding, info, close };
-enum class Setting : std::uint8_t { none, scale, opacity, remember, photos, updates, reset };
+enum class Setting : std::uint8_t { none, scale, opacity, remember, photos, updates, online, reset };
 enum class UpdateChoice : std::uint8_t { none, install, later, skip };
 
 struct Row {

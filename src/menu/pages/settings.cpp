@@ -5,7 +5,7 @@ namespace fast::pages {
 
 PageView settings_view(const Menu& menu) noexcept
 {
-    return {"Settings", menu.update.known() ? 7 : 6};
+    return {"Settings", menu.update.known() ? 8 : 7};
 }
 
 static Row update_link(const Menu& menu) noexcept
@@ -55,6 +55,11 @@ Row settings_row(const Menu& menu, int index) noexcept
         return {.label = "Check for updates", .icon = Icon::download, .kind = RowKind::toggle,
                 .setting = Setting::updates, .note = "Looks for a new 2Fast on GitHub once per session.",
                 .on = menu.preferences.updates};
+    case 5:
+        return {.label = "Online players", .icon = Icon::person, .kind = RowKind::toggle,
+                .setting = Setting::online,
+                .note = "Watches the online player pool once a second while on.",
+                .on = menu.preferences.online_scan};
     default:
         return {.label = "Restore defaults", .icon = Icon::reset, .setting = Setting::reset};
     }

@@ -564,10 +564,13 @@ int main()
     step(true);
     key(nullptr, VK_DOWN, 1, 0);
     step(true);
-    CHECK(screen.find("Vehicle photos") != std::string::npos && screen.find("TURN OFF") != std::string::npos);
+    CHECK(screen.find("Vehicle photos") != std::string::npos && screen.find("TURN ON") != std::string::npos);
     key(nullptr, VK_DOWN, 1, 0);
     step(true);
-    CHECK(screen.find("Check for updates") != std::string::npos && screen.find("TURN OFF") != std::string::npos);
+    CHECK(screen.find("Check for updates") != std::string::npos && screen.find("TURN ON") != std::string::npos);
+    key(nullptr, VK_DOWN, 1, 0);
+    step(true);
+    CHECK(screen.find("Online players") != std::string::npos);
     key(nullptr, VK_DOWN, 1, 0);
     step(true);
     CHECK(screen.find("Enter") != std::string::npos && screen.find("RESTORE") != std::string::npos);

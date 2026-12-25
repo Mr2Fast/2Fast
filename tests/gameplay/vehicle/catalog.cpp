@@ -104,7 +104,7 @@ void test_preferences()
     std::ofstream(settings) << "[2Fast]\nscale=100\nopacity=95\nremember_toggles=1\ntoggles=\n";
     auto loaded = load_preferences();
     CHECK(loaded.spawn_options == default_spawn_options && !loaded.favorites.count && !loaded.recent.count);
-    CHECK(loaded.photos);
+    CHECK(!loaded.photos);
 
     std::ofstream(settings) << "[2Fast]\nscale=110\nopacity=80\nremember_toggles=1\ntoggles=\n"
                                "spawn_options=warp_in,bogus,ready\nfavorites=banshee,nope,akane,banshee\n"
@@ -122,15 +122,15 @@ void test_preferences()
     CHECK(read_settings().find("spawn_options=\nfavorites=banshee,akane\nrecent=italirsx,emerus\nphotos=0\n") !=
           std::string::npos);
     CHECK(load_preferences() == loaded);
-    CHECK(loaded.updates && loaded.skip_update.empty());
+    CHECK(!loaded.updates && loaded.skip_update.empty());
     loaded.updates = false;
     loaded.skip_update = {0, 5, 0};
     CHECK(save_preferences(loaded));
-    CHECK(read_settings().find("updates=0\nskip_update=0.5.0\n") != std::string::npos);
+    CHECK(read_settings().find("updates=0\nonline_scan=0\nskip_update=0.5.0\n") != std::string::npos);
     CHECK(load_preferences() == loaded);
     std::ofstream(settings) << "[2Fast]\nscale=100\nopacity=95\nupdates=maybe\nskip_update=soon\n";
     loaded = load_preferences();
-    CHECK(loaded.scale == 100 && loaded.updates && loaded.skip_update.empty());
+    CHECK(loaded.scale == 100 && !loaded.updates && loaded.skip_update.empty());
 
     std::string long_line = "[2Fast]\nscale=100\nopacity=95\nfavorites=";
     for (const auto& vehicle : catalog::vehicles())
@@ -138,7 +138,7 @@ void test_preferences()
     long_line += "\nphotos=yes\n";
     std::ofstream(settings) << long_line;
     loaded = load_preferences();
-    CHECK(loaded.favorites.count == Favorites::capacity && loaded.photos);
+    CHECK(loaded.favorites.count == Favorites::capacity && !loaded.photos);
     CHECK(save_preferences(loaded) && load_preferences() == loaded);
 }
 

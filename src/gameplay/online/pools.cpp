@@ -181,23 +181,30 @@ bool ped_guids(vise::NativeHandle* out, unsigned capacity, unsigned& found) noex
     static thread_local std::vector<std::uint32_t> flags_buf;
     flags_buf.resize(cap);
 
-    lock(base + kNativeLock);
-    const bool ok = copy(flags, flags_buf.data(), static_cast<std::size_t>(cap) * sizeof(std::uint32_t));
+    // The lock is released even when the walk faults, so a broken read cannot
+    // leave the game holding its own pool lock forever (every later user of
+    // the pool would then block and the game would freeze).
+    bool ok = false;
     unsigned seen = 0;
-    if (ok) {
-        for (unsigned i = 0; i < cap; ++i) {
-            if ((flags_buf[i] & mask) != mask)
-                continue;
-            std::uint64_t guid[2] = {0, 0};
-            guid_of(items + static_cast<std::uintptr_t>(i) * size, guid, 2);
-            if (!guid[0] && !guid[1])
-                continue;
-            ++seen;
-            if (seen <= capacity)
-                out[seen - 1] = vise::NativeHandle{guid[0], guid[1]};
+    __try {
+        lock(base + kNativeLock);
+        ok = copy(flags, flags_buf.data(), static_cast<std::size_t>(cap) * sizeof(std::uint32_t));
+        if (ok) {
+            for (unsigned i = 0; i < cap; ++i) {
+                if ((flags_buf[i] & mask) != mask)
+                    continue;
+                std::uint64_t guid[2] = {0, 0};
+                guid_of(items + static_cast<std::uintptr_t>(i) * size, guid, 2);
+                if (!guid[0] && !guid[1])
+                    continue;
+                ++seen;
+                if (seen <= capacity)
+                    out[seen - 1] = vise::NativeHandle{guid[0], guid[1]};
+            }
         }
+    } __finally {
+        unlock(base + kNativeLock);
     }
-    unlock(base + kNativeLock);
 
     found = seen;
     return ok;

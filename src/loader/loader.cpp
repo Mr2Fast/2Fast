@@ -34,6 +34,8 @@
 #include <windows.h>
 #include <tlhelp32.h>
 #include <conio.h>
+#include <io.h>
+#include <fcntl.h>
 
 #include <cstdint>
 #include <cstdio>
@@ -333,6 +335,26 @@ int DoInject(DWORD pid, const std::wstring& dllPath)
     return 0;
 }
 
+// Tail the plugin log without pinning it. The CRT's _wfopen(L"rb") keeps the
+// file open without write sharing, so every plugin fopen("ab") fails silently
+// while we watch and the log looks frozen. Open via CreateFileW with read,
+// write and delete sharing, then wrap the handle in a FILE* so the fread-based
+// tail loop stays untouched.
+FILE* OpenTailShared(const std::wstring& path)
+{
+    const HANDLE handle = CreateFileW(path.c_str(), GENERIC_READ,
+                                      FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                      nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (handle == INVALID_HANDLE_VALUE)
+        return nullptr;
+    const int fd = _open_osfhandle(reinterpret_cast<intptr_t>(handle), _O_RDONLY);
+    if (fd < 0) {
+        CloseHandle(handle);
+        return nullptr;
+    }
+    return _fdopen(fd, "rb");
+}
+
 // Watch mode: inject (or reuse the running injection), then stream the plugin
 // log live until the game exits or the window is closed.
 int DoWatch(DWORD pid, const std::wstring& dllPath)
@@ -343,8 +365,8 @@ int DoWatch(DWORD pid, const std::wstring& dllPath)
 
     const std::wstring logPath =
         (std::filesystem::path(dllPath).parent_path() / L"2fast_selfhost.log").wstring();
-    FILE* f = nullptr;
-    if (_wfopen_s(&f, logPath.c_str(), L"rb") == 0 && f) {
+    FILE* f = OpenTailShared(logPath);
+    if (f) {
         fseek(f, 0, SEEK_END);
         std::printf("[2FastLoader] tailing %ls (keep this window open; close it to stop)\n",
                     logPath.c_str());
@@ -362,7 +384,7 @@ int DoWatch(DWORD pid, const std::wstring& dllPath)
             break;
         }
         if (!f && FileExists(logPath))
-            _wfopen_s(&f, logPath.c_str(), L"rb");
+            f = OpenTailShared(logPath);
         if (f) {
             clearerr(f);
             const size_t got = fread(buffer, 1, sizeof(buffer), f);

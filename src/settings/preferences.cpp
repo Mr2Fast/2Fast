@@ -219,6 +219,7 @@ Preferences load_preferences() noexcept
         bool recent = false;
         bool photos = false;
         bool updates = false;
+        bool online_scan = false;
         bool skipped = false;
         bool keys = false;
         if (!std::getline(file, line) || line != "[2Fast]")
@@ -253,6 +254,9 @@ Preferences load_preferences() noexcept
             } else if (entry.starts_with("updates=") && !updates) {
                 parse_switch(entry.substr(8), result.updates);
                 updates = true;
+            } else if (entry.starts_with("online_scan=") && !online_scan) {
+                parse_switch(entry.substr(12), result.online_scan);
+                online_scan = true;
             } else if (entry.starts_with("skip_update=") && !skipped) {
                 if (const auto version = update::parse_version(entry.substr(12)))
                     result.skip_update = *version;
@@ -326,6 +330,7 @@ bool save_preferences(const Preferences& preferences) noexcept
                                  "\r\nrecent=" + vehicle_list(preferences.recent) +
                                  "\r\nphotos=" + (preferences.photos ? "1" : "0") +
                                  "\r\nupdates=" + (preferences.updates ? "1" : "0") +
+                                 "\r\nonline_scan=" + (preferences.online_scan ? "1" : "0") +
                                  "\r\nskip_update=" + skipped_version(preferences.skip_update) +
                                  "\r\naim_on=" + (preferences.aim.enabled ? "1" : "0") +
                                  "\r\naim_aiming=" + (preferences.aim.only_aiming ? "1" : "0") +

@@ -57,6 +57,7 @@ struct Session {
     bool polling = false;
     std::uint64_t save_at = 0;
     std::uint64_t online_at = 0;
+    std::uint64_t tick_beat = 0;
     bool network_safe = false;
     bool online_seen = false;
     bool online_probe = false;
@@ -419,7 +420,20 @@ void VISE_CALL on_tick(void*, double)
         return;
     }
     const std::uint64_t online_now = fast::now_ms();
-    if (online_now >= session.online_at) {
+    // Proof of life for the tick itself: when the game freezes, this line
+    // either keeps running (the freeze is somewhere else) or stops with the
+    // game (the tick is stuck inside a native or a menu call).
+    if (session.tick_beat == 0) {
+        session.tick_beat = online_now;
+    } else if (online_now - session.tick_beat >= 30000) {
+        session.tick_beat = online_now;
+        const auto& online = session.menu.online;
+        session.host.log(VISE_LOG_INFO,
+            "2Fast: tick alive signed=" + std::to_string(online.signed_in) +
+            " players=" + std::to_string(static_cast<unsigned>(online.count)) +
+            " fastermp=" + (online.fastermp ? "1" : "0"));
+    }
+    if (session.menu.preferences.online_scan && online_now >= session.online_at) {
         session.online_at = online_now + 1000;
         const vise::game::NativeInvoker game(session.host);
         if (!session.network_safe)

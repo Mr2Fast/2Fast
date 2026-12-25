@@ -16,15 +16,20 @@
 #include "renderer.hpp"
 #include "plugin.hpp"
 #include "natives_table.inc"
+#include "vehicle_create_shim.hpp"
 
 #include <vise.h>
 
 #include <windows.h>
 #include <tlhelp32.h>
 #include <intrin.h>
+#include <io.h>
+#include <share.h>
 
 #include <atomic>
+#include <bit>
 #include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -60,6 +65,13 @@ struct SelfHost {
     uint32_t coff_timestamp = 0;
     // Executable RVA ranges of the title image (InvokeNative's guard).
     std::vector<std::pair<uint64_t, uint64_t>> exec_ranges;
+
+    // Standalone VISE::_CREATE_VEHICLE (see vehicle_create_shim.hpp): the
+    // game's create queue submit function, found by pattern scan once the
+    // title image is up. The fault latch refuses calls after the game faults
+    // inside it, like VISE's on_fault.
+    uint64_t create_submit_rva = 0;
+    std::atomic<bool> create_disabled{false};
 
     // Registered callbacks (filled by the menu via register_tick/hud/key).
     vise_tick_fn  tick_fn = nullptr;
@@ -108,8 +120,11 @@ void LogLine(const char* prefix, vise_str_view_t message)
     if (g_log_path.empty())
         return;
     const std::lock_guard<std::mutex> lock(g_log_mutex);
-    std::FILE* f = nullptr;
-    if (fopen_s(&f, g_log_path.c_str(), "ab") == 0 && f) {
+    // _SH_DENYNO: the CRT default fopen share mode clashes with the loader's
+    // read handle while it tails this file, and every line silently vanishes.
+    // Read+write sharing keeps the log flowing no matter who is watching.
+    std::FILE* f = _fsopen(g_log_path.c_str(), "ab", _SH_DENYNO);
+    if (f != nullptr) {
         std::fwrite(line, 1, static_cast<size_t>(n), f);
         std::fclose(f);
     }
@@ -156,8 +171,8 @@ void LogException(const char* tag, EXCEPTION_POINTERS* info)
     OutputDebugStringA("\n");
     if (g_log_path.empty())
         return;
-    std::FILE* f = nullptr;
-    if (fopen_s(&f, g_log_path.c_str(), "ab") == 0 && f) {
+    std::FILE* f = _fsopen(g_log_path.c_str(), "ab", _SH_DENYNO);
+    if (f != nullptr) {
         std::fprintf(f, "[2Fast:ERROR] %s\n", msg);
         std::fclose(f);
     }
@@ -339,10 +354,90 @@ void NoteFaultedNative(uint64_t hash)
         LogLine("[2Fast:WARN ] ", { msg, static_cast<size_t>(n) });
 }
 
+// Defined with the cycle drive below: true when this thread holds a valid
+// title/script TLS context. VISE gates its game function calls the same way.
+bool HasScriptCurrent() noexcept;
+
+// ---- VISE::_CREATE_VEHICLE (standalone port) ----
+// The real VISE host registers this native; the standalone self-host has no
+// VISE runtime, which is why Spawn resolved nothing and reported unavailable.
+// The shim reproduces VISE's native on top of the game's own create queue:
+// fill a plain-vehicle request, submit with no callbacks, and map the game's
+// status to the i32 contract (1 taken, 0 busy, -1 refused). After a fault it
+// refuses every call until restart, like VISE's on_fault latch.
+vise_status_t InvokeVehicleCreate(SelfHost& self, vise_native_ctx_v1* call)
+{
+    if (call->arg_count != fast::vise::kVehicleCreateArgCount) {
+        call->return_count = 0;
+        return VISE_ERR_INVALID_ARG;
+    }
+    if (self.create_disabled.load(std::memory_order_acquire)) {
+        call->return_count = 0;
+        return VISE_ERR_UNAVAILABLE;
+    }
+    if (self.image_base == 0u || self.create_submit_rva == 0u ||
+        self.create_submit_rva >= self.image_size ||
+        !InExecutableRva(self, self.create_submit_rva)) {
+        call->return_count = 0;
+        return VISE_ERR_NOT_FOUND;
+    }
+    // The game's functions need a thread whose TLS carries a valid title
+    // context; the worker's degraded cycle has none, and calls there fault.
+    if (!HasScriptCurrent()) {
+        call->return_count = 0;
+        return VISE_ERR_UNAVAILABLE;
+    }
+
+    const uint64_t model = call->args[0];
+    const uint64_t xy = call->args[1];
+    const float x = std::bit_cast<float>(static_cast<uint32_t>(xy));
+    const float y = std::bit_cast<float>(static_cast<uint32_t>(xy >> 32u));
+    const float z = std::bit_cast<float>(static_cast<uint32_t>(call->args[2]));
+    const float heading = std::bit_cast<float>(static_cast<uint32_t>(call->args[3]));
+    if (model == 0u || !std::isfinite(x) || !std::isfinite(y) || !std::isfinite(z) ||
+        !std::isfinite(heading)) {
+        call->return_count = 0;
+        return VISE_ERR_INVALID_ARG;
+    }
+
+    fast::vise::VehicleCreateRequest request{};
+    fast::vise::FillVehicleCreateRequest(request, model, x, y, z, heading);
+    // No callbacks: the game reads twelve pointers, all null (as VISE passes).
+    alignas(16) uint64_t callbacks[fast::vise::kVehicleCreateCallbackBytes / sizeof(uint64_t)] = {};
+    auto submit = reinterpret_cast<uint32_t (*)(fast::vise::VehicleCreateRequest*, const void*,
+                                                int32_t*)>(
+        static_cast<uintptr_t>(self.image_base + self.create_submit_rva));
+    int32_t status = 0;
+    uint32_t id = fast::vise::kVehicleCreateNoRequest;
+    __try {
+        status = 0;
+        id = submit(&request, callbacks, &status);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        self.create_disabled.store(true, std::memory_order_release);
+        char msg[192];
+        const int n = std::snprintf(msg, sizeof(msg),
+                                    "vehicle create: game submit faulted at rva 0x%llX; Spawn is "
+                                    "off until the game restarts",
+                                    static_cast<unsigned long long>(self.create_submit_rva));
+        if (n > 0)
+            LogLine("[2Fast:WARN ] ", { msg, static_cast<size_t>(n) });
+        call->return_count = 0;
+        return VISE_ERR_INTERNAL;
+    }
+
+    if (call->returns)
+        call->returns[0] = static_cast<uint64_t>(
+            static_cast<int64_t>(fast::vise::MapVehicleCreateResult(id, status)));
+    call->return_count = 1;
+    return VISE_OK;
+}
+
 vise_status_t VISE_CALL InvokeNative(void* ctx, uint64_t native_hash, vise_native_ctx_v1* call)
 {
     auto& self = *static_cast<SelfHost*>(ctx);
     if (!call) return VISE_ERR_INVALID_ARG;
+    if (native_hash == fast::vise::kVehicleCreateHash)
+        return InvokeVehicleCreate(self, call);
     const uint64_t rva = FindNativeRva(native_hash);
     if (rva == 0u || self.image_base == 0u) {
         call->return_count = 0;
@@ -387,7 +482,14 @@ vise_status_t VISE_CALL ResolveNativeName(void* ctx, vise_str_view_t name, uint6
 {
     (void)ctx;
     if (!out_hash) return VISE_ERR_INVALID_ARG;
-    const uint64_t hash = FindNativeHash(std::string_view(name.data, name.len));
+    const std::string_view n(name.data, name.len);
+    if (n == fast::vise::kVehicleCreateName && g_host.create_submit_rva != 0u) {
+        // The standalone port stands in for the host's registration, and it
+        // resolves only once the submit function has been found.
+        *out_hash = fast::vise::kVehicleCreateHash;
+        return VISE_OK;
+    }
+    const uint64_t hash = FindNativeHash(n);
     if (hash == 0u) return VISE_ERR_NOT_FOUND;
     *out_hash = hash;
     return VISE_OK;
@@ -715,6 +817,30 @@ void ProbeImageWithRetry()
     LogLine("[2Fast:ERROR] ", { msg, std::strlen(msg) });
 }
 
+// Find the game's vehicle create queue submit function with the VISE profile
+// pattern, once the title image is up. The real VISE host registers
+// VISE::_CREATE_VEHICLE only when this succeeds; the standalone host does the
+// same, so Spawn stays unavailable until the pattern is found.
+void LocateVehicleCreateSubmit()
+{
+    if (g_host.image_base == 0u)
+        return;
+    const uint64_t rva = fast::vise::FindVehicleCreateSubmit(g_host.exec_ranges, g_host.image_base,
+                                                              g_host.image_size);
+    if (rva == 0u) {
+        const char* msg = "vehicle create submit not found: Spawn stays unavailable this session";
+        LogLine("[2Fast:WARN ] ", { msg, std::strlen(msg) });
+        return;
+    }
+    g_host.create_submit_rva = rva;
+    char text[160];
+    const int n = std::snprintf(text, sizeof(text),
+                                "vehicle create submit found at rva 0x%llX: Spawn enabled",
+                                static_cast<unsigned long long>(rva));
+    if (n > 0)
+        LogLine("[2Fast:INFO ] ", { text, static_cast<size_t>(n) });
+}
+
 // ---- Game-thread cycle drive ----
 // Natives that touch script state reach the caller's script through a TLS hop
 // (gs:[0x58] -> structure -> +0x1478). A bare worker thread has no current
@@ -1003,6 +1129,7 @@ void WorkerMain()
 
     ComputeLogPath();
     ProbeImageWithRetry();
+    LocateVehicleCreateSubmit();
 
     constexpr std::string_view kBootLine = "self-host starting, build " FAST_GAME_BUILD;
     LogLine("[2Fast:INFO ] ", { kBootLine.data(), kBootLine.size() });

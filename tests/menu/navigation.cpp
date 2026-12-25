@@ -169,14 +169,18 @@ void test_options_and_settings()
     menu.preferences.scale = 120;
     menu.home();
     go(menu, 9);
-    CHECK(menu.rows() == 6 && menu.preferences.photos && menu.preferences.updates);
+    CHECK(menu.rows() == 7 && !menu.preferences.photos && !menu.preferences.updates &&
+          !menu.preferences.online_scan);
     go(menu, 3);
-    CHECK(!menu.preferences.photos && !menu.selected().on && menu.selected().setting == Setting::photos);
+    CHECK(menu.preferences.photos && menu.selected().on && menu.selected().setting == Setting::photos);
     go(menu, 4);
-    CHECK(!menu.preferences.updates && menu.selected().setting == Setting::updates);
-    menu.preferences.skip_update = {0, 5, 0};
+    CHECK(menu.preferences.updates && menu.selected().setting == Setting::updates);
     go(menu, 5);
-    CHECK(menu.preferences.photos && menu.preferences.updates && menu.preferences.skip_update.empty());
+    CHECK(menu.preferences.online_scan && menu.selected().setting == Setting::online);
+    menu.preferences.skip_update = {0, 5, 0};
+    go(menu, 6);
+    CHECK(!menu.preferences.photos && !menu.preferences.updates && !menu.preferences.online_scan &&
+          menu.preferences.skip_update.empty());
     CHECK(menu.preferences.spawn_options == default_spawn_options && menu.preferences.scale == 100);
     CHECK(menu.preferences.favorites.count == 1 && menu.preferences.recent.count == 1);
     CHECK(menu.preferences.toggles == bit(Toggle::god_mode));
@@ -209,12 +213,13 @@ void test_update()
     menu.opened();
     CHECK(menu.page().kind == PageKind::home);
     go(menu, 9);
-    CHECK(menu.rows() == 6);
+    CHECK(menu.rows() == 7);
 
     auto status = sample_update(update::Stage::available);
     status.serial = 1;
     menu.set_update(status);
-    CHECK(menu.rows() == 7 && menu.page().kind == PageKind::settings);
+    CHECK(menu.rows() == 8 && menu.page().kind == PageKind::settings);
+    menu.preferences.updates = true;
     menu.opened();
     CHECK(menu.page().kind == PageKind::update && menu.row() == 1 && menu.rows() == 4);
     CHECK(menu.selected().update == UpdateChoice::install && menu.selected().note == "Vehicle photos next to car lists");
@@ -262,6 +267,7 @@ void test_update()
     CHECK(off.page().kind == PageKind::home);
 
     Menu installing;
+    installing.preferences.updates = true;
     installing.set_update(sample_update(update::Stage::available));
     installing.opened();
     installing.handle(Action::select);

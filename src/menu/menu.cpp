@@ -167,6 +167,8 @@ Command Menu::choose(const Row& row) noexcept
             preferences.photos = !preferences.photos;
         else if (row.setting == Setting::updates)
             preferences.updates = !preferences.updates;
+        else if (row.setting == Setting::online)
+            preferences.online_scan = !preferences.online_scan;
         return {};
     default:
         break;
