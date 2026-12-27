@@ -69,16 +69,16 @@ See the [installation guide](documentation/installation.md) for checksums, updat
 
 **Standalone, mid-game injection**
 
-Build from source, then run `2FastLoader.exe` once the game is already running. It injects `2Fast.dll` with no VISE host and tails the plugin log live, so you see the menu boot and every action:
+The release ships `2FastLoader.exe` with the plugin embedded: download it, start the game and run the loader — no VISE host, no build and no separate DLL. It injects `2Fast.dll` mid-game and tails the plugin log live (`2fast_selfhost.log` next to the loader), so you see the menu boot and every action:
 
 ```powershell
-.\build\Release\2FastLoader.exe            # inject, then tail the plugin log live
-.\build\Release\2FastLoader.exe inject     # inject and exit once confirmed
-.\build\Release\2FastLoader.exe eject      # unload the injected DLL
-.\build\Release\2FastLoader.exe --help     # all modes
+.\2FastLoader.exe            # inject, then tail the plugin log live
+.\2FastLoader.exe inject     # inject and exit once confirmed
+.\2FastLoader.exe eject      # unload the injected DLL
+.\2FastLoader.exe --help     # all modes, including injecting by pid or name
 ```
 
-See [building from source](documentation/building.md).
+A source build produces the same loader under `build\Release`. See [building from source](documentation/building.md).
 
 ## Controls
 

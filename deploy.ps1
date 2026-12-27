@@ -1,4 +1,4 @@
-# 2Fast deploy - put the latest build where the game actually loads it.
+﻿# 2Fast deploy - put the latest build where the game actually loads it.
 #
 #   powershell -ExecutionPolicy Bypass -File deploy.ps1            build, then deploy
 #   powershell -ExecutionPolicy Bypass -File deploy.ps1 -NoBuild   deploy what is on disk
@@ -35,6 +35,10 @@ function Sync-Artifacts([string]$Destination) {
     $loader = Join-Path $release '2FastLoader.exe'
     if (Test-Path -LiteralPath $loader) {
         Copy-Item -LiteralPath $loader -Destination (Join-Path $Destination '2FastLoader.exe') -Force
+    }
+    $dll = Join-Path $release '2Fast.dll'
+    if (Test-Path -LiteralPath $dll) {
+        Copy-Item -LiteralPath $dll -Destination (Join-Path $Destination '2Fast.dll') -Force
     }
     $size = (Get-Item -LiteralPath (Join-Path $Destination '2Fast.asi')).Length
     Write-Host ("  deployed 2Fast.asi ({0:N0} bytes) -> {1}" -f $size, $Destination)

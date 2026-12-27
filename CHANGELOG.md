@@ -2,6 +2,16 @@
 
 All notable changes to 2Fast are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 2Fast uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+## [0.6.1] - 2026-12-25
+
+### Fixed
+
+- The menu no longer freezes when a game call blocks inside its cycle. A cycle that holds the menu busy for more than four seconds is force-released once, the stuck thread is named in the log, and the menu keeps running.
+- A force-released cycle can no longer clobber a newer one: every force-release stamps a generation on the cycle, and the still-blocked cycle only releases the busy flag while its generation matches, so a stale cycle leaves the current owner alone and two cycles cannot stack on the game's script state.
+- Crashes name themselves. Every unhandled fault and menu-cycle fault now logs the access direction (read, write or execute), the fault target and a backtrace resolved to module and offset, so a game-engine crash can be told apart from a menu native without symbols. Cycle faults are logged for the first five and every five hundredth fault, so one broken native cannot flood the log.
+
 ## [0.6.0] - 2026-12-25
 
 ### Added
@@ -210,7 +220,8 @@ All notable changes to 2Fast are listed here. The format follows [Keep a Changel
 - First build as a VISE plugin (ABI 1.10) for GTA VI 1.0.2.1.
 - F3 opens and closes a test overlay in the top left. 2Fast starts closed.
 
-[Unreleased]: https://github.com/Mr2Fast/2Fast/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/Mr2Fast/2Fast/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/Mr2Fast/2Fast/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/Mr2Fast/2Fast/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/Mr2Fast/2Fast/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/Mr2Fast/2Fast/compare/v0.4.4...v0.5.0

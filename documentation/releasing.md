@@ -49,9 +49,9 @@ Releases are built and published by the [Release workflow](../.github/workflows/
 
 1. Checks that the tag matches the version in `CMakeLists.txt`. A mismatch stops the release.
 2. Builds the Release configuration and runs every test.
-3. Packages `2Fast-<version>-windows-x64.zip` with `2Fast.asi`, `INSTALL.md`, `CHANGELOG.md`, `LICENSE.txt` and `THIRD_PARTY_NOTICES.md`.
+3. Packages `2Fast-<version>-windows-x64.zip` with `2Fast.asi`, `2FastLoader.exe`, `INSTALL.md`, `CHANGELOG.md`, `LICENSE.txt` and `THIRD_PARTY_NOTICES.md`.
 4. Writes release notes from the version's changelog section, install steps and SHA-256 hashes.
-5. Publishes the GitHub release with the zip, a loose `2Fast.asi` for quick updates, `SHA256SUMS.txt` and `update.json`.
+5. Publishes the GitHub release with the zip, a loose `2Fast.asi` and `2FastLoader.exe` for quick updates, `SHA256SUMS.txt` and `update.json`.
 
 `update.json` is what the in-game updater reads. It holds the version, the SHA-256 of the loose `2Fast.asi`, and the VISE ABI and game build from `FAST_VISE_ABI_MAJOR`, `FAST_VISE_ABI_MINOR` and `FAST_GAME_BUILD` in `CMakeLists.txt`. Players are only offered a release whose ABI and game build match their setup, so change those values in `CMakeLists.txt` when 2Fast moves to a new VISE ABI or game build. A release without `update.json` is never offered.
 

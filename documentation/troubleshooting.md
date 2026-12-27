@@ -1,6 +1,6 @@
 # Troubleshooting
 
-Most problems show up in `vise.log`. Every 2Fast message starts with `2Fast:`.
+Most problems show up in `vise.log`. Every 2Fast message starts with `2Fast:`. In standalone mode the log is `2fast_selfhost.log` next to `2FastLoader.exe` instead; every message below applies to either log.
 
 ## Log messages
 
@@ -25,6 +25,16 @@ Most problems show up in `vise.log`. Every 2Fast message starts with `2Fast:`.
 | `some menu inputs may also trigger game actions` | 2Fast could not reserve every menu button. | Report it with your input device. |
 | `DualSense HID input active` | A DualSense is being read directly. | Nothing. |
 | `SDL or XInput controller active` | Another controller is in use. | Nothing. |
+| `game image "…" at 0x… size 0x…: n/m probe natives executable` | Standalone found the game's own image and mapped the natives onto it. | Nothing. |
+| `title image not found: natives disabled this session (inject after the game has finished starting)` | Standalone could not find the game image yet. | Inject after the game has finished starting, or restart the game. |
+| `vehicle create submit found at rva 0x…: Spawn enabled` / `vehicle create submit not found: Spawn stays unavailable this session` | Whether the game's create-queue function was found, which Spawn needs. | If not found, restart the game and inject again. |
+| `keyboard alive: first key down vk 0x…` | Standalone sees keyboard input. | Nothing. |
+| `worker alive: … cycles, degraded=…` | The fallback worker drives the menu on its own thread while the game's threads are asleep. | Nothing; the game's threads take over once they wake. |
+| `menu cycle held over … ms on thread …; force-released, a game call may have blocked` | A game call inside the menu cycle blocked for more than four seconds. The cycle was released so the menu keeps running; the blocked action may finish late or not at all. | Nothing unless it repeats. If it repeats, report it with the log. |
+| `menu cycle fault #n …` followed by a backtrace | A game call inside the menu cycle faulted. It is caught and the cycle continues. The first five and every five hundredth fault are logged. | Report it with the log if the menu acts strange afterwards. |
+| `unhandled exception: 0xC0000005 at … (module), thread …, read/write/execute at …` followed by a backtrace | A fault reached Windows' unhandled path. The backtrace names the call chain that reached it. | Report it with the log. A `vodka.exe` or `larp-image` frame usually means the game engine, not 2Fast. |
+| `native 0x… faulted inside its handler: caught, logged once` | One game native faulted once; the log names it a single time. | Nothing. |
+| `native 0x… -> rva 0x…: not in an executable section, skipped; the natives table may be stale` | A native resolved outside the game's executable sections and was skipped. | Report it with your game build. |
 
 ## Common problems
 
@@ -48,10 +58,13 @@ Most problems show up in `vise.log`. Every 2Fast message starts with `2Fast:`.
 
 **Settings reset to defaults.** `2Fast.ini` contained a line 2Fast could not read. See the [file format](configuration.md#2fastini).
 
+**The game crashes a couple of minutes after the menu loads.** With every toggle on at once, FasterMP-style sessions have been seen to crash about two and a half minutes in, while the same session survived with the toggles off and with two or three toggles on at a time. The crash backtrace in the log points at the game engine, not at a 2Fast native. If your game dies, turn toggles off group by group to find the trigger, then report the `unhandled exception` block with your setup.
+
 ## Known limitations
 
 - Toggles are not undone if VISE unloads or hot-reloads 2Fast mid-session, because game calls are only allowed on the script thread. Turn toggles off first, or restart the game.
 - After a hot reload with Never wanted on, the wanted cap can stay at zero until the game restarts or you toggle Never wanted again.
+- Running every toggle at once has been followed by a game crash in FasterMP-style sessions; smaller toggle sets were stable in the same sessions. See the crash note above.
 
 ## Reporting a bug
 

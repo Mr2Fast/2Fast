@@ -24,11 +24,11 @@
 4. Start the game and load story mode, or join an online session.
 5. The menu opens on its own in the top-left corner. Insert toggles it shut and open again.
 
-`vise.log` should contain a line like `2Fast: ready, v0.6.0, ABI 1.10, GTA VI 1.0.2.1, auto-opening (Insert toggles)`.
+`vise.log` should contain a line like `2Fast: ready, v0.6.1, ABI 1.10, GTA VI 1.0.2.1, auto-opening (Insert toggles)`.
 
 ### Standalone, without VISE
 
-Build from source, then keep `2Fast.dll` and `2FastLoader.exe` in the same folder. With the game already running, run the loader to inject mid-game:
+With a source build, keep `2Fast.dll` and `2FastLoader.exe` in the same folder. With the game already running, run the loader to inject mid-game:
 
 ```powershell
 .\2FastLoader.exe            # inject, then tail the plugin log live
@@ -61,7 +61,7 @@ The hash must match the one in the release.
 | `plugins/2Fast/backup/` | The previous `2Fast.asi`, kept by the updater |
 | `plugins/2Fast/update/` | A download in progress, removed when it finishes |
 
-2Fast writes nothing else to disk.
+Standalone mode writes `2Fast.ini` and `2fast_selfhost.log` next to `2FastLoader.exe` instead, and nothing else.
 
 ## Update
 

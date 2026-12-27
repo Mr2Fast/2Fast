@@ -4,7 +4,7 @@ Everything can be changed from the Settings page in game. This page documents th
 
 ## 2Fast.ini
 
-2Fast keeps its settings in `2Fast.ini`, in the same folder as `2Fast.asi`. When VISE runs a hot-reload copy from `.vise-hot`, 2Fast uses the folder above it, so the file stays in `plugins`.
+2Fast keeps its settings in `2Fast.ini`, in the same folder as `2Fast.asi`. When VISE runs a hot-reload copy from `.vise-hot`, 2Fast uses the folder above it, so the file stays in `plugins`. In standalone mode the file sits next to `2FastLoader.exe` and `2Fast.dll`.
 
 ```ini
 [2Fast]
