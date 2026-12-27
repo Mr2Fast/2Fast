@@ -4,6 +4,9 @@
 
 <h1 align="center">2Fast</h1>
 
+> **⚠️ This repo is archived — development moved to [2FastV2](https://github.com/Mr2Fast/2FastV2).**
+> 2FastV2 is rebuilt from the Reverse sources with a ScriptHookVI injection backbone. All future work happens there.
+
 <p align="center">
   A compact mod menu for GTA VI story mode and FasterMP-style online sessions, built on the VISE plugin SDK.
 </p>
